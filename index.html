@@ -107,6 +107,10 @@
   .chip b{font-weight:600;}
   .chip small{color:var(--tx3);font-size:10.5px;}
 
+  .rolled{background:rgba(74,222,128,.09);border:1px solid rgba(74,222,128,.3);
+    border-radius:12px;padding:12px;}
+  .rolled .rname{font-size:15.5px;font-weight:650;letter-spacing:-.01em;line-height:1.3;}
+
   .logrow{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line);}
   .logrow .n{flex:1;font-size:14px;}
   .logrow .m{font-size:11.5px;color:var(--tx3);margin-top:2px;}
@@ -117,6 +121,9 @@
   .ex:first-of-type{border-top:none;}
   .exhead{display:flex;align-items:baseline;gap:8px;}
   .exname{font-size:14.5px;font-weight:600;flex:1;letter-spacing:-.01em;}
+  .exact{font-size:15px;color:var(--tx3);padding:2px 7px;cursor:pointer;line-height:1;border-radius:7px;}
+  .exact:active{background:var(--card2);}
+  .exact.dz{color:var(--red);font-size:18px;}
   .exset{font-size:11.5px;color:var(--tx3);white-space:nowrap;}
   .last{font-size:11.5px;color:var(--blue);margin-top:4px;}
   .sets{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px;}
@@ -184,58 +191,86 @@ const DEFAULTS = {
   ]
 };
 
-/* --- Training: exercise-by-exercise, straight from the physique plan --- */
-const WORKOUTS = {
-  1:{name:'Push — Heavy (Bench Focus)', ex:[
-      {n:'Bench Press (Barbell)', s:'see wave below', bench:true},
-      {n:'Overhead Press', s:'3×6-8'},
-      {n:'Incline Dumbbell Press', s:'3×8-10'},
-      {n:'Chest Dip', s:'2 sets to failure'},
-      {n:'Lateral Raise', s:'3×12-15'},
-      {n:'Triceps Pushdown', s:'3×10-12'}]},
-  2:{name:'Pull — Back / Biceps', ex:[
-      {n:'Weighted Pull-Up or Lat Pulldown', s:'4×6-8'},
-      {n:'Bent Over Row (Barbell)', s:'3×8'},
-      {n:'Seated Cable Row', s:'3×10'},
-      {n:'Rear Delt Fly', s:'3×12-15'},
-      {n:'Barbell Curl', s:'3×8-10'},
-      {n:'Face Pull', s:'2×15'}]},
-  3:{name:'Legs — Quad Focus + Jumps', ex:[
-      {n:'Back Squat or Leg Press', s:'4×6-8'},
-      {n:'Walking Lunge', s:'3×10 / leg'},
-      {n:'Leg Extension', s:'3×12'},
-      {n:'Single-Leg Ext 30s Hold → Failure', s:'2 sets'},
-      {n:'Standing Calf Raise', s:'4×12-15'},
-      {n:'Hanging Leg Raise', s:'3×12-15'},
-      {n:'Box Jumps', s:'3×5 — land soft'},
-      {n:'Depth Jumps', s:'3×5'},
-      {n:'Broad Jumps', s:'3×5'}]},
-  4:{name:'Easy Run + Calves / Abs', ex:[
-      {n:'Easy Run', s:'20-25 min, conversational', time:true},
-      {n:'Seated Calf Raise', s:'4×15-20, full stretch'},
-      {n:'Cable Crunch', s:'3×12-15'},
-      {n:'Side Bend / Oblique', s:'2×15'},
-      {n:'Mobility / Yoga Flow', s:'15-20 min', time:true}]},
-  5:{name:'Push — Volume', ex:[
-      {n:'Incline Bench Press', s:'4×8-10'},
-      {n:'Chest Fly', s:'3×12-15'},
-      {n:'Close-Grip Bench Press', s:'3×8'},
-      {n:'Cable Crossover', s:'3×12'},
-      {n:'Overhead Triceps Extension', s:'3×10-12'},
-      {n:'Lateral Raise', s:'3×15'}]},
-  6:{name:'Legs — Hamstring / Glute + Jumps', ex:[
-      {n:'Romanian Deadlift', s:'4×6-8'},
-      {n:'Hip Thrust', s:'3×8-10'},
-      {n:'Seated Leg Curl', s:'3×10-12'},
-      {n:'Calf Press', s:'4×12-15'},
-      {n:'Decline Crunch', s:'3×15'},
-      {n:'Box Jumps', s:'3×5'},
-      {n:'Depth Jumps', s:'3×5'},
-      {n:'Broad Jumps', s:'3×5'}]},
-  0:{name:'Easy Run or Rest + Mobility', ex:[
-      {n:'Easy Run (optional)', s:'20-25 min', time:true},
-      {n:'Mobility / Yoga Flow', s:'15-20 min', time:true},
-      {n:'Foam Roll — thoracic spine', s:'2 min', time:true}]}
+/* --- Exercise library. Built from your Strong export (2024-06 → 2026-07).
+       Second number = a recent working load, used as the default prompt value. --- */
+const POOL = {
+  chest_heavy:[['Bench Press (Barbell)',185],['Incline Bench Press (Barbell)',185],['Bench Press (Dumbbell)',100],['Iso-Lateral Chest Press (Machine)',195],['Supine Press',280],['Legs-Up Bench Press (Barbell)',135]],
+  chest_press:[['Incline Bench Press (Smith Machine)',205],['Incline Bench Press (Dumbbell)',80],['Chest Press (Machine)',150],['Iso-Lateral Chest Press (Machine)',195],['Close-Grip Bench Press',155],['Bench Press (Dumbbell)',100],['Incline Bench Press (Barbell)',185]],
+  chest_iso:[['Chest Fly',260],['Chest Dip',0],['Cable Crossover (High-To-Low)',55],['Cable Crossover (Low-To-High)',55],['Chest Fly (5 Second Hold)',160],['Incline Chest Fly (Cable)',50],['Close Dips (Bench)',0],['Seated Chest Fly (Cable)',33]],
+  shoulder_press:[['Seated Overhead Press (Smith Machine)',115],['Shoulder Press (Plate Loaded)',192],['Shoulder Press (Machine)',180],['Seated Overhead Press (Dumbbell)',60],['Overhead Press (Smith Machine)',105],['Overhead Press (Dumbbell)',60]],
+  lateral:[['Lateral Raise (Dumbbell)',25],['Lateral Raise (Cable)',30],['Front Raise (Plate)',25]],
+  rear_delt:[['Reverse Fly (Machine)',160],['Face Pull (Cable)',180],['Reverse Fly (Cable)',25]],
+  triceps:[['Preacher Tricep Extension (Machine)',140],['Cross-Body Tricep Extension',25],['Tricep Extension (Rope)',110],['Triceps Extension (Machine)',205],['Triceps Extension (Cable)',95],['Skullcrusher (Barbell)',60],['Triceps Extension (Dumbbell)',50],['Triceps Pushdown (Cable - Straight Bar)',70],['Triceps Press',160]],
+  back_vert:[['Wide Pull Up',0],['Pull Up',0],['Close Pull Up',0],['Lat Pulldown (Machine)',250],['Lat Pulldown (Plate-Loaded)',270],['Lat Pulldown - Close-Grip',145],['Kneeling One Arm Lat Pulldown',135]],
+  back_horiz:[['Seated Wide-Grip Row (Cable)',175],['Bent Over Row (Barbell)',185],['Bent Over One Arm Row (Dumbbell)',100],['Seated Row (Machine)',165],['Inverted Row (Bodyweight)',0],['Straight-Arm Pushdown (Rope)',70]],
+  traps:[['Shrug (Barbell)',185],['Shrug (Dumbbell)',100],['Back Extension',45],['Behind-the-Back Forearm Curl (Barbell)',135]],
+  biceps:[['Dependent Curl',140],['Zottman Curl',30],['Preacher Curl (Machine)',165],['Hammer Curl (Dumbbell)',50],['Bicep Curl (Plate-Loaded)',125],['Reverse Curl (Barbell)',85],['Preacher Curl (Barbell)',75],['Standing Preacher Drag Curl',110],['Arm Curl (Cable)',35],['Bicep Curl (Machine)',120],['Concentration Curl (Dumbbell)',40],['Crossbody Curls',30]],
+  quad_comp:[['Hack Squat',285],['Squat (Barbell)',185],['Squat (Smith Machine)',182],['Leg Press',400],['Bulgarian Split Squat',55],['Hack Sissy Squat',155],['Trap Bar Deadlift',330]],
+  quad_iso:[['Leg Extension (Machine)',247],['Sissy Squats',0],['Side Lunges',30],['ATG Split Squat',30],['Walking Lunge',40]],
+  ham:[['Lying Leg Curl (Machine)',200],['Seated Leg Curl (Machine)',107],['Romanian Deadlift (Cable)',235],['Romanian Deadlift (Dumbbell)',75],['Nordic Hamstring Curl',0],['Single Leg Romanian Deadlift',45],['Stiff Leg Deadlift (Cable)',235],['Lying Leg Curl (Plate-Loaded)',205]],
+  glute:[['Hip Thrust',225],['Glute Kickback (Machine)',110],['Hip Abductor (Machine)',155],['Hip Adductor (Machine)',140],['Adductor Leg Press',437],['Back Extension (Machine)',305]],
+  calf:[['Seated Calf Raise (Plate Loaded)',105],['Standing Calf Raise (Machine)',180],['Calf Press on Seated Leg Press',350],['Calf Extension (Machine)',280],['Standing Calf Raise (Bodyweight)',0],['Standing Calf Raise (Smith Machine)',245],['Seated Calf Raise (Plate Loaded, Pointed Out)',70],['Seated Calf Raise (Plate Loaded, Pointed In)',70],['Tibialis Raise',0]],
+  ab:[['Cable Crunch',100],['Decline Crunch',45],['Hanging Leg Raise',0],['Crunch (Machine)',205],['Ab Machine',240],['Back Supported Leg Raise',0],['Resistance Knee Raises',0]],
+  oblique:[['Side Bend (Cable)',100],['Side Bend (Dumbbell)',80],['Side Bend (Plate)',45],['Side Extension',45]],
+  plyo:[['Box Jumps',0],['Depth Jumps',0],['Broad Jumps',0],['Split Stance Exchanges',0],['Icky Shuffle',0],['2 In, 2 Out',0],['Side-to-Side Resistance Band',0]],
+  mobility:[['Mobility / Yoga Flow',0],['Foam Roll — thoracic spine',0],['Easy Run',0]]
+};
+
+const POOL_LABEL = {
+  chest_heavy:'Chest — heavy press', chest_press:'Chest — press', chest_iso:'Chest — isolation',
+  shoulder_press:'Shoulders — press', lateral:'Shoulders — lateral', rear_delt:'Shoulders — rear delt',
+  triceps:'Triceps', back_vert:'Back — vertical pull', back_horiz:'Back — row', traps:'Traps / lower back',
+  biceps:'Biceps', quad_comp:'Quads — compound', quad_iso:'Quads — isolation', ham:'Hamstrings',
+  glute:'Glutes / hips', calf:'Calves', ab:'Abs', oblique:'Obliques', plyo:'Jumps / plyo', mobility:'Mobility & cardio'
+};
+
+/* Failure-style default schemes — low sets, high effort. */
+const SCHEME = {
+  chest_heavy:'2 sets · 5-8, last set to failure',
+  chest_press:'2 sets · 6-10, last set to failure',
+  chest_iso:'2 sets to failure · 10-15',
+  shoulder_press:'2 sets · 6-10, last set to failure',
+  lateral:'2 sets to failure · 12-20',
+  rear_delt:'2 sets to failure · 12-20',
+  triceps:'2 sets to failure · 8-15',
+  back_vert:'2 sets · 5-10, last set to failure',
+  back_horiz:'2 sets · 6-10, last set to failure',
+  traps:'2 sets to failure · 10-15',
+  biceps:'2 sets to failure · 8-12',
+  quad_comp:'2 sets · 5-8, last set to failure',
+  quad_iso:'2 sets to failure · 10-15',
+  ham:'2 sets · 8-12, last set to failure',
+  glute:'2 sets to failure · 10-15',
+  calf:'2 sets to failure · 12-20, pause the stretch',
+  ab:'2 sets to failure · 12-20',
+  oblique:'2 sets to failure · 15/side',
+  plyo:'3×5 — land soft, quality over height',
+  mobility:'as prescribed'
+};
+
+/* Slot structure per weekday. The generator fills each slot from its pool. */
+const DAYPLAN = {
+  1:{name:'Push — Heavy (Bench Focus)', slots:[
+      {p:'chest_heavy', anchor:'Bench Press (Barbell)', bench:true},
+      {p:'shoulder_press'},{p:'chest_press'},{p:'chest_iso'},{p:'lateral'},{p:'triceps'}]},
+  2:{name:'Pull — Back / Biceps', slots:[
+      {p:'back_vert'},{p:'back_horiz'},{p:'rear_delt'},{p:'biceps'},{p:'biceps'},{p:'traps'}]},
+  3:{name:'Legs — Quad Focus + Jumps', slots:[
+      {p:'quad_comp'},{p:'quad_iso'},
+      {fix:['Single Leg Extension 30sec Hold → Failure',60], s:'2 sets — 30s hold, then reps to failure'},
+      {p:'calf'},{p:'ab'},{p:'plyo'}]},
+  4:{name:'Easy Run + Calves / Abs', slots:[
+      {fix:['Easy Run',0], s:'20-25 min, conversational', time:true},
+      {p:'calf'},{p:'calf'},{p:'ab'},{p:'oblique'},
+      {fix:['Mobility / Yoga Flow',0], s:'15-20 min', time:true}]},
+  5:{name:'Push — Volume', slots:[
+      {p:'chest_press'},{p:'chest_iso'},{p:'chest_iso'},{p:'triceps'},{p:'triceps'},{p:'lateral'}]},
+  6:{name:'Legs — Hamstring / Glute + Jumps', slots:[
+      {p:'ham'},{p:'ham'},{p:'glute'},{p:'calf'},{p:'ab'},{p:'plyo'}]},
+  0:{name:'Easy Run or Rest + Mobility', slots:[
+      {fix:['Easy Run (optional)',0], s:'20-25 min', time:true},
+      {fix:['Mobility / Yoga Flow',0], s:'15-20 min', time:true},
+      {fix:['Foam Roll — thoracic spine',0], s:'2 min', time:true}]}
 };
 
 const BENCH_WAVE = {
@@ -245,16 +280,6 @@ const BENCH_WAVE = {
   4:{scheme:'Test — new 1-2RM', lo:.90, hi:1.00}
 };
 
-const DINNERS = {
-  1:'Whole wheat pasta + ground turkey/beef marinara, side salad',
-  2:'Beef or chicken stir-fry, rice, frozen veg',
-  3:'93/7 beef burgers + oven sweet potato fries',
-  4:'Baked salmon, rice, edamame, avocado',
-  5:'Chicken or turkey pesto pasta',
-  6:'Rotisserie chicken + microwave rice + steam veg',
-  0:'Eggs + turkey bacon + toast, or leftovers'
-};
-
 /* --- Daily checklist, grouped by when it actually happens --- */
 function blocksFor(d){
   const dow = d.getDay();
@@ -262,13 +287,13 @@ function blocksFor(d){
   const runDay = (dow===4||dow===0);
   const w = unitInfo(d);
 
-  const trainItems = [{id:'train', t:WORKOUTS[dow].name, note:'Log it in the Lift tab', tag:'key'}];
+  const trainItems = [{id:'train', t:DAYPLAN[dow].name, note:'Log it in the Lift tab', tag:'key'}];
   if(legDay) trainItems.push({id:'jumps', t:'Jump work — box / depth / broad, 3×5 each'});
   if(runDay) trainItems.push({id:'yoga',  t:'Mobility / yoga session, 15-20 min'});
   if(dow===1) trainItems.unshift({id:'benchnote', t:`Bench: ${BENCH_WAVE[w.week].scheme} @ ${Math.round(BENCH_WAVE[w.week].lo*100)}-${Math.round(BENCH_WAVE[w.week].hi*100)}%`, note:'One paused rep on set 1'});
 
   const evening = [
-    {id:'dinner', t:'Dinner — '+DINNERS[dow]},
+    {id:'dinner', t:'Dinner — '+dinnerFor(d)},
     {id:'fishoil', t:'Fish oil, 1-2g EPA/DHA (with food)'},
     {id:'protein', t:'Protein target hit — 210g', tag:'key'},
     {id:'water3', t:'Water: 100-135 oz total'},
@@ -304,20 +329,56 @@ function blocksFor(d){
   ];
 }
 
-/* --- Meals with estimated macros (kcal, protein, carbs, fat) --- */
+/* --- Meals with estimated macros (kcal, protein, carbs, fat).
+       Built to your rules: no cheese, no oats, no tuna. --- */
 const MEALS = {
   Breakfast:[
     ['Egg scramble + turkey sausage + toast',620,48,38,30],
     ['Breakfast burrito',600,42,44,27],
     ['Greek yogurt bowl + berries + granola',470,32,58,12],
     ['Protein shake + fruit + nuts',540,44,45,22],
-    ['Toast + PB + protein shake',610,40,55,26]
+    ['Toast + PB + protein shake',610,40,55,26],
+    ['Egg white omelet + turkey + potatoes',590,46,48,22],
+    ['Protein pancakes + berries',620,42,72,16],
+    ['Bagel + eggs + turkey bacon',660,44,62,26],
+    ['Greek yogurt + PB + banana + honey',560,38,58,20],
+    ['Steak + eggs + toast',700,52,38,36],
+    ['Breakfast sandwich (egg + turkey sausage) + fruit',640,42,58,26],
+    ['Smoothie — whey, banana, PB, milk',600,48,58,20],
+    ['Egg + avocado wrap',580,38,46,28],
+    ['Turkey bacon + hash browns + eggs',650,42,50,32],
+    ['Chicken sausage scramble + English muffin',610,45,44,28],
+    ['Overnight chia + protein + berries',520,36,50,18]
   ],
   Lunch:[
     ['Microwave chicken rice bowl',700,52,82,16],
     ['Ground beef rice bowl',750,50,78,24],
     ['Turkey wrap + fruit',560,38,62,16],
-    ['Leftovers',700,45,70,24]
+    ['Leftovers',700,45,70,24],
+    ['Chicken burrito bowl — rice, beans, salsa',780,52,88,22],
+    ['Teriyaki chicken + jasmine rice + broccoli',720,50,85,15],
+    ['Turkey + avocado sandwich + chips',690,40,66,28],
+    ['Chicken salad bowl (no cheese) + dinner roll',620,48,42,26],
+    ['Beef taco bowl',760,48,72,30],
+    ['Salmon + rice + edamame',740,46,70,28],
+    ['Chicken shawarma bowl',780,52,74,30],
+    ['Rotisserie chicken wrap + fruit',640,45,58,22],
+    ['Ground turkey sweet potato hash',680,48,62,24],
+    ['Cold chicken pesto pasta',780,48,84,26],
+    ['Egg white + turkey scramble burrito',620,45,54,24],
+    ['Poke-style salmon bowl',730,44,78,26],
+    ['Chicken sausage + rice + peppers',700,46,72,24],
+    ['Turkey chili + rice',690,48,74,20],
+    ['Deli turkey club (no cheese) + fruit',600,40,60,20],
+    ['Chicken stir-fry + noodles',760,50,86,22],
+    ['Steak + potato + green beans',800,52,62,36],
+    ['Chicken wrap (no cheese) + salsa',650,44,58,24],
+    ['Shrimp fried rice',700,42,84,20],
+    ['Turkey meatballs + marinara + pasta',780,50,86,24],
+    ['Chicken gyro + pita + tzatziki',720,48,70,26],
+    ['Protein bagel sandwich — egg + turkey bacon',640,42,64,22],
+    ['Bibimbap-style beef rice bowl',770,48,80,28],
+    ['Chicken + hummus + pita plate',700,45,68,28]
   ],
   Dinner:[
     ['Pasta + turkey/beef marinara + salad',820,55,95,22],
@@ -326,7 +387,32 @@ const MEALS = {
     ['Salmon rice bowl + edamame + avocado',800,50,72,32],
     ['Chicken/turkey pesto pasta',820,55,88,26],
     ['Rotisserie chicken + rice + veg',720,60,70,20],
-    ['Eggs + turkey bacon + toast',650,45,52,30]
+    ['Eggs + turkey bacon + toast',650,45,52,30],
+    ['Sheet-pan chicken thighs + potatoes + broccoli',800,55,64,36],
+    ['Ground turkey taco night',780,52,74,28],
+    ['Beef + broccoli + jasmine rice',810,54,82,28],
+    ['Baked cod + rice pilaf + asparagus',700,50,68,22],
+    ['Turkey chili + cornbread',820,50,86,28],
+    ['Chicken fajita bowl',780,54,74,28],
+    ['Honey garlic salmon + rice + green beans',820,48,78,32],
+    ['Spaghetti + turkey meatballs',830,52,92,26],
+    ['Steak + roasted potatoes + salad',870,56,64,42],
+    ['Chicken shawarma plate + rice',800,55,76,28],
+    ['Teriyaki chicken bowl + steamed veg',760,52,84,20],
+    ['Pork tenderloin + sweet potato + brussels',780,52,66,30],
+    ['Turkey burger + oven fries',800,48,74,32],
+    ['Cajun chicken + dirty rice',800,54,78,28],
+    ['Shrimp scampi + whole wheat pasta',780,46,88,26],
+    ['Chicken curry + basmati rice',820,50,84,30],
+    ['BBQ chicken + corn + baked beans',810,54,88,22],
+    ['Beef stir-fry noodles',830,50,90,30],
+    ['Baked chicken + mashed potatoes + green beans',760,55,68,26],
+    ['Salmon burger + sweet potato fries',790,45,74,32],
+    ['Turkey sausage + peppers + rice',750,48,74,26],
+    ['Chicken parm-style (no cheese) + pasta',800,55,86,24],
+    ['Ground beef stuffed peppers + rice',780,50,72,30],
+    ['Breakfast-for-dinner — eggs, turkey bacon, potatoes',700,48,54,32],
+    ['Kebab plate — chicken, rice, salad',790,54,74,28]
   ],
   Snack:[
     ['Whey scoop',120,25,3,1],
@@ -336,9 +422,35 @@ const MEALS = {
     ['Beef jerky, 1 oz',90,14,6,1],
     ['Almonds, 1 oz',165,6,6,14],
     ['Rice cakes + PB',250,8,22,16],
-    ['Whole fruit',95,1,25,0]
+    ['Whole fruit',95,1,25,0],
+    ['Fairlife 30g protein shake',150,30,5,3],
+    ['Turkey roll-ups',160,24,2,6],
+    ['Edamame, 1 cup',190,17,15,8],
+    ['Hard-boiled eggs (2)',155,13,1,11],
+    ['PB + banana',280,9,32,16],
+    ['Protein bar + apple',300,21,48,8],
+    ['Chomps stick',100,10,0,7],
+    ['Trail mix, 1 oz',150,5,13,10],
+    ['Protein shake + rice cake',250,27,26,7],
+    ['Greek yogurt + honey + almonds',330,20,28,16]
   ]
 };
+
+/* The dinner shown on the Today checklist: whatever you rolled, else the weekly default. */
+const DINNER_DEFAULT = {
+  1:'Whole wheat pasta + ground turkey/beef marinara, side salad',
+  2:'Beef or chicken stir-fry, rice, frozen veg',
+  3:'93/7 beef burgers + oven sweet potato fries',
+  4:'Baked salmon, rice, edamame, avocado',
+  5:'Chicken or turkey pesto pasta',
+  6:'Rotisserie chicken + microwave rice + steam veg',
+  0:'Eggs + turkey bacon + toast, or leftovers'
+};
+function dinnerFor(d){
+  const r = DB.roll[key(d)] && DB.roll[key(d)].Dinner;
+  if(r!=null && MEALS.Dinner[r]) return MEALS.Dinner[r][0];
+  return DINNER_DEFAULT[d.getDay()];
+}
 
 /* --- Shopping list: the weekly rotation, aisle by aisle --- */
 const SHOP_BASE = {
@@ -354,12 +466,12 @@ const SHOP_BASE = {
 /* --------------------------- 2. STORAGE -------------------------------- */
 
 const KEY = 'daily_os_v1';
-function seed(){ return {checks:{}, lifts:{}, meals:{}, water:{}, weight:{}, shopChecked:{}, shopExtra:[], settings:{...DEFAULTS}, open:{}}; }
+function seed(){ return {checks:{}, lifts:{}, meals:{}, water:{}, weight:{}, shopChecked:{}, shopExtra:[], settings:{...DEFAULTS}, open:{}, gen:{}, roll:{}}; }
 let DB;
 try{
   DB = JSON.parse(localStorage.getItem(KEY)) || seed();
   DB.settings = Object.assign({}, DEFAULTS, DB.settings || {});
-  ['checks','lifts','meals','water','weight','shopChecked','open'].forEach(k=>{ if(!DB[k]) DB[k]={}; });
+  ['checks','lifts','meals','water','weight','shopChecked','open','gen','roll'].forEach(k=>{ if(!DB[k]) DB[k]={}; });
   if(!Array.isArray(DB.shopExtra)) DB.shopExtra=[];
 }catch(e){ DB = seed(); }
 function save(){ try{ localStorage.setItem(KEY, JSON.stringify(DB)); }catch(e){ toast('Storage full — try exporting'); } }
@@ -394,6 +506,56 @@ function currentBlockId(blocks){
   return h < blocks[0].start ? blocks[0].id : blocks[blocks.length-1].id;
 }
 
+/* ---------------------- 3b. WORKOUT GENERATOR --------------------------- */
+
+function hashStr(s){ let h=2166136261; for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619);} return h>>>0; }
+function seededRnd(seed){ let s=seed>>>0 || 1; return ()=>{ s=(Math.imul(s,1664525)+1013904223)>>>0; return s/4294967296; }; }
+
+/* Builds one session for a date. salt=0 gives the "canonical" roll for that day. */
+function genSession(dk, salt){
+  const plan = DAYPLAN[parseKey(dk).getDay()];
+  const rnd = seededRnd(hashStr(dk+'|'+(salt||0)));
+  const used = new Set(), ex = [];
+  plan.slots.forEach(sl=>{
+    if(sl.fix){ ex.push({n:sl.fix[0], w:sl.fix[1], s:sl.s, time:!!sl.time, pool:sl.p||'mobility'}); used.add(sl.fix[0]); return; }
+    let pick = null;
+    if(sl.anchor) pick = POOL[sl.p].find(x=>x[0]===sl.anchor);
+    if(!pick){
+      const opts = POOL[sl.p].filter(x=>!used.has(x[0]));
+      const src = opts.length ? opts : POOL[sl.p];
+      pick = src[Math.floor(rnd()*src.length)];
+    }
+    used.add(pick[0]);
+    ex.push({n:pick[0], w:pick[1], s:SCHEME[sl.p], pool:sl.p});
+  });
+  return {name:plan.name, ex, salt:salt||0};
+}
+
+function sessionFor(dk){
+  if(!DB.gen[dk]){ DB.gen[dk] = genSession(dk, 0); save(); }
+  const s = DB.gen[dk];
+  if(!s.ex) { DB.gen[dk] = genSession(dk,0); save(); }
+  return DB.gen[dk];
+}
+
+/* Swap a single exercise for another from the same pool (or any pool if given). */
+function swapExercise(dk, i){
+  const s = sessionFor(dk), cur = s.ex[i];
+  const pool = POOL[cur.pool] || POOL.chest_iso;
+  const names = new Set(s.ex.map(x=>x.n));
+  const opts = pool.filter(x=>!names.has(x[0]));
+  if(!opts.length) return toast('No other options in that group');
+  const pick = opts[Math.floor(Math.random()*opts.length)];
+  s.ex[i] = {n:pick[0], w:pick[1], s:cur.s || SCHEME[cur.pool], pool:cur.pool, time:!!cur.time};
+  save();
+}
+
+function regenerate(dk){
+  const salt = Math.floor(Math.random()*1e6)+1;
+  DB.gen[dk] = genSession(dk, salt);
+  save();
+}
+
 function checkOn(dk, id){ return !!(DB.checks[dk] && DB.checks[dk][id]); }
 function toggleCheck(dk, id){
   if(!DB.checks[dk]) DB.checks[dk]={};
@@ -407,6 +569,7 @@ const CHECK_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" s
 
 let TAB = 'today';
 let LIFT_DATE = key();
+const SHOWALL = {};   // which meal categories have their full list expanded
 
 /* ---------- TODAY ---------- */
 function viewToday(){
@@ -424,7 +587,7 @@ function viewToday(){
     <div>
       <div class="date">${DAYFULL[dow]} · ${d.toLocaleDateString(undefined,{month:'long',day:'numeric'})}</div>
       <h1>${greet()}</h1>
-      <div class="sub">${WORKOUTS[dow].name}</div>
+      <div class="sub">${DAYPLAN[dow].name}</div>
     </div>
     <div class="pill">${u.pre? 'Starts Aug 3' : 'Unit '+u.unit+' · Wk '+u.week}</div>
   </header>
@@ -508,8 +671,11 @@ function waterHTML(dk){
 }
 
 /* ---------- LIFT ---------- */
+let PICKER = null;   // pool key currently open in the add-exercise picker
+
 function viewLift(){
-  const d = parseKey(LIFT_DATE), dow = d.getDay(), w = WORKOUTS[dow], u = unitInfo(d);
+  const d = parseKey(LIFT_DATE), dow = d.getDay(), u = unitInfo(d);
+  const w = sessionFor(LIFT_DATE);
   const isToday = LIFT_DATE === key();
   const log = DB.lifts[LIFT_DATE] || {};
 
@@ -517,39 +683,75 @@ function viewLift(){
     <div>
       <div class="date">${DAYN[dow]} · ${d.toLocaleDateString(undefined,{month:'short',day:'numeric'})}</div>
       <h1>${esc(w.name)}</h1>
-      <div class="sub">Unit ${u.unit} · Week ${u.week}</div>
+      <div class="sub">Unit ${u.unit} · Week ${u.week} · ${w.ex.length} exercises${w.salt?' · custom roll':''}</div>
     </div>
     <div class="pill">Lift</div>
   </header>
 
-  <div class="row" style="margin-bottom:12px">
+  <div class="row" style="margin-bottom:10px">
     <button class="btn sm" data-liftday="-1">← Prev</button>
     ${isToday?'':'<button class="btn sm p" data-liftday="0">Today</button>'}
     <button class="btn sm" data-liftday="1">Next →</button>
   </div>
 
-  <div class="card">`;
+  <div class="card" style="padding:12px">
+    <div class="row">
+      <button class="btn sm p" id="gen_new">🎲 Generate new session</button>
+      <button class="btn sm gh" id="gen_add">+ Add exercise</button>
+      ${w.salt?'<button class="btn sm gh" id="gen_reset">Reset to default</button>':''}
+    </div>
+    <div class="tiny" style="margin-top:9px">Low sets, high effort. Tap ⟳ to swap one exercise, ✎ to edit its set scheme, × to drop it.</div>
+  </div>`;
 
+  if(PICKER !== null) h += pickerHTML();
+
+  h += `<div class="card">`;
   w.ex.forEach((e,i)=>{
     const sets = log[e.n] || [];
     const prev = lastSession(e.n, LIFT_DATE);
     h += `<div class="ex">
-      <div class="exhead"><div class="exname">${esc(e.n)}</div><div class="exset">${esc(e.s)}</div></div>`;
-    if(e.bench && u.week){
+      <div class="exhead">
+        <div class="exname">${esc(e.n)}</div>
+        <div class="exact" data-swap="${i}">⟳</div>
+        <div class="exact" data-editscheme="${i}">✎</div>
+        <div class="exact dz" data-dropex="${i}">×</div>
+      </div>
+      <div class="exset" style="margin-top:3px">${esc(e.s||'')}${e.pool&&POOL_LABEL[e.pool]?` · <span style="opacity:.7">${esc(POOL_LABEL[e.pool])}</span>`:''}</div>`;
+    if(e.n === 'Bench Press (Barbell)' && u.week){
       const bw = BENCH_WAVE[u.week], max = DB.settings.benchMax;
       h += `<div class="target"><b>Week ${u.week}: ${bw.scheme}</b> · ${round5(max*bw.lo)}–${round5(max*bw.hi)} lb
         <span style="opacity:.7">(${Math.round(bw.lo*100)}-${Math.round(bw.hi*100)}% of ${max})</span></div>`;
     }
     if(prev) h += `<div class="last">Last (${prev.when}): ${prev.txt}</div>`;
+    else if(e.w) h += `<div class="last" style="color:var(--tx3)">Suggested start: ${e.w} lb</div>`;
     h += `<div class="sets">`;
     sets.forEach((s,j)=>{
       h += `<div class="set" data-delset="${i}|${j}">${e.time? esc(s.w)+' min' : s.w+' × '+s.r}</div>`;
     });
     h += `<div class="set addset" data-addset="${i}">+ ${e.time?'log time':'add set'}</div></div></div>`;
   });
+  if(!w.ex.length) h += `<div class="muted">Empty session — add an exercise or generate a new one.</div>`;
 
   h += `</div>
-  <div class="tiny" style="padding:0 4px 8px">Tap a logged set to delete it. Bench targets update automatically each week — set your true max in More.</div>`;
+  <div class="tiny" style="padding:0 4px 8px">Tap a logged set to delete it. Suggested weights come from your Strong history. Bench targets follow the 4-week wave — set your true max in More.</div>`;
+  return h;
+}
+
+function pickerHTML(){
+  let h = `<div class="card"><h2>Add an exercise</h2><div class="row" style="margin-bottom:6px">`;
+  Object.keys(POOL).forEach(p=>{
+    h += `<button class="btn sm ${PICKER===p?'p':'gh'}" data-pickpool="${p}">${esc(POOL_LABEL[p])}</button>`;
+  });
+  h += `</div>`;
+  if(PICKER && POOL[PICKER]){
+    h += `<hr>`;
+    POOL[PICKER].forEach((x,i)=>{
+      h += `<div class="item" data-pickex="${PICKER}|${i}">
+        <div class="txt" style="flex:1">${esc(x[0])}</div>
+        <div class="tiny">${x[1]?x[1]+' lb':'BW'}</div></div>`;
+    });
+  }
+  h += `<button class="btn sm gh" id="pick_close" style="margin-top:10px;width:100%">Close</button></div>`;
   return h;
 }
 function round5(n){ return Math.round(n/5)*5; }
@@ -578,7 +780,7 @@ function viewFood(){
     <div>
       <div class="date">${DAYFULL[dow]}</div>
       <h1>Food</h1>
-      <div class="sub">Tonight: ${esc(DINNERS[dow])}</div>
+      <div class="sub">Tonight: ${esc(dinnerFor(d))}</div>
     </div>
     <div class="pill">${restDay?'Rest day':'Training day'}</div>
   </header>
@@ -592,14 +794,45 @@ function viewFood(){
     </div>
     <div class="bar" style="margin-top:12px"><i style="width:${Math.min(100,t.p/S.protein*100)}%"></i></div>
     <div class="tiny" style="margin-top:6px">Protein is the non-negotiable — ${Math.max(0,S.protein-t.p)}g to go.</div>
+  </div>
+
+  <div class="card" style="padding:13px">
+    <div class="row">
+      <button class="btn sm p" id="roll_day" style="flex:1">🎲 Roll today's meals</button>
+      <button class="btn sm gh" id="roll_clear">Clear</button>
+    </div>
+    <div class="tiny" style="margin-top:9px">Rolls breakfast, lunch, dinner and a snack at once. Reroll any one of them below.</div>
   </div>`;
 
+  const rolls = DB.roll[dk] || {};
   Object.keys(MEALS).forEach(cat=>{
-    h += `<div class="card"><h2>${cat}</h2><div class="row">`;
-    MEALS[cat].forEach((m,i)=>{
-      h += `<button class="chip" data-meal="${cat}|${i}"><b>${esc(m[0])}</b><small>${m[1]} kcal · ${m[2]}p · ${m[3]}c · ${m[4]}f</small></button>`;
-    });
-    h += `</div></div>`;
+    const ri = rolls[cat];
+    const rolled = (ri!=null && MEALS[cat][ri]) ? MEALS[cat][ri] : null;
+    const showAll = !!SHOWALL[cat];
+    h += `<div class="card">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px">
+        <h2 style="margin:0;flex:1">${cat} <span class="tiny">${MEALS[cat].length} options</span></h2>
+        <button class="btn sm p" data-roll="${cat}">🎲 ${rolled?'Reroll':'Roll'}</button>
+      </div>`;
+    if(rolled){
+      h += `<div class="rolled">
+        <div class="rname">${esc(rolled[0])}</div>
+        <div class="tiny" style="margin-top:3px">${rolled[1]} kcal · ${rolled[2]}p · ${rolled[3]}c · ${rolled[4]}f</div>
+        <div class="row" style="margin-top:10px">
+          <button class="btn sm p" data-meal="${cat}|${ri}">Log it</button>
+          <button class="btn sm gh" data-roll="${cat}">Reroll</button>
+          <button class="btn sm gh" data-clearroll="${cat}">Clear</button>
+        </div></div>`;
+    }
+    h += `<button class="btn sm gh" data-showall="${cat}" style="width:100%;margin-top:${rolled?'10px':'0'}">${showAll?'Hide':'Browse'} all ${cat.toLowerCase()} options</button>`;
+    if(showAll){
+      h += `<div class="row" style="margin-top:10px">`;
+      MEALS[cat].forEach((m,i)=>{
+        h += `<button class="chip" data-meal="${cat}|${i}"><b>${esc(m[0])}</b><small>${m[1]} kcal · ${m[2]}p · ${m[3]}c · ${m[4]}f</small></button>`;
+      });
+      h += `</div>`;
+    }
+    h += `</div>`;
   });
 
   h += `<div class="card"><h2>Custom entry</h2>
@@ -732,7 +965,8 @@ function viewMore(){
 
   <div class="card"><h2>The plan, in brief</h2>
     <div class="muted">
-      <b>Nutrition:</b> ~3,000 cal, 210g protein, ~88g fat, ~340g carbs. No cheese, no oats, no tuna.<br><br>
+      <b>Nutrition:</b> ~3,000 cal, 210g protein, ~88g fat, ~340g carbs. No cheese, no oats, no tuna. Roll meals in the Food tab — it avoids repeating what you ate the last two days.<br><br>
+      <b>Training style:</b> 6 exercises, 2 working sets each, last set taken to true failure. The Lift tab generates the session from your own logged exercise history — swap, edit or drop anything before you start. Bench is the one exception: it follows the 4-week wave for strength.<br><br>
       <b>Bench 285→315:</b> 4-week wave, +5-10 lb per cycle once you hit all reps. Realistic timeline 4-6 months.<br><br>
       <b>Running:</b> weeks 1-2 → 15-20 min walk/jog. Weeks 3-4 → 20-25 min continuous, conversational.<br><br>
       <b>Daily mobility (5 min):</b> hip flexor 45s/side · doorway pec 45s/side · cat-cow + t-spine rotation ×10 · ankle knee-to-wall 45s/side.<br><br>
@@ -833,16 +1067,44 @@ document.addEventListener('click', e=>{
     render(); return;
   }
 
+  // lift: generator controls
+  if(el = hit('data-swap')){ swapExercise(LIFT_DATE, Number(el.dataset.swap)); buzz(); render(); return; }
+  if(el = hit('data-dropex')){
+    const s = sessionFor(LIFT_DATE); s.ex.splice(Number(el.dataset.dropex),1); save(); buzz(); render(); return;
+  }
+  if(el = hit('data-editscheme')){
+    const s = sessionFor(LIFT_DATE), i = Number(el.dataset.editscheme);
+    const v = prompt('Set scheme for '+s.ex[i].n, s.ex[i].s || '');
+    if(v===null) return;
+    s.ex[i].s = v.trim(); save(); render(); return;
+  }
+  if(el = hit('data-pickpool')){ PICKER = el.dataset.pickpool; render(); return; }
+  if(el = hit('data-pickex')){
+    const [p,i] = el.dataset.pickex.split('|');
+    const x = POOL[p][Number(i)], s = sessionFor(LIFT_DATE);
+    if(s.ex.some(e=>e.n===x[0])) return toast('Already in this session');
+    s.ex.push({n:x[0], w:x[1], s:SCHEME[p], pool:p, time:p==='mobility'});
+    save(); buzz(); PICKER = null; render(); toast('Added'); return;
+  }
+
+  // food: roll
+  if(el = hit('data-roll')){ rollMeal(el.dataset.roll); buzz(); render(); return; }
+  if(el = hit('data-clearroll')){
+    const dk = key(); if(DB.roll[dk]) delete DB.roll[dk][el.dataset.clearroll];
+    save(); render(); return;
+  }
+  if(el = hit('data-showall')){ const c = el.dataset.showall; SHOWALL[c] = !SHOWALL[c]; render(); return; }
+
   // lift: add set
   if(el = hit('data-addset')){
     const i = Number(el.dataset.addset);
-    const d = parseKey(LIFT_DATE), ex = WORKOUTS[d.getDay()].ex[i];
+    const ex = sessionFor(LIFT_DATE).ex[i];
     if(ex.time){
       const m = prompt(`${ex.n} — minutes?`, '22');
       if(m===null || !m.trim()) return;
       pushSet(ex.n, {w: Number(m)||m, r: 0});
     } else {
-      const w = prompt(`${ex.n} — weight (lb)?  Use 0 for bodyweight.`, lastWeight(ex.n) || '');
+      const w = prompt(`${ex.n} — weight (lb)?  Use 0 for bodyweight.`, lastWeight(ex.n) || ex.w || '');
       if(w===null) return;
       const r = prompt(`${ex.n} — reps?`, '');
       if(r===null) return;
@@ -854,7 +1116,7 @@ document.addEventListener('click', e=>{
   // lift: delete set
   if(el = hit('data-delset')){
     const [i,j] = el.dataset.delset.split('|').map(Number);
-    const d = parseKey(LIFT_DATE), name = WORKOUTS[d.getDay()].ex[i].n;
+    const name = sessionFor(LIFT_DATE).ex[i].n;
     DB.lifts[LIFT_DATE][name].splice(j,1);
     if(!DB.lifts[LIFT_DATE][name].length) delete DB.lifts[LIFT_DATE][name];
     save(); buzz(); render(); return;
@@ -884,6 +1146,14 @@ document.addEventListener('click', e=>{
   }
 
   switch(t.id){
+    case 'gen_new': regenerate(LIFT_DATE); PICKER=null; buzz(); render(); toast('New session rolled'); break;
+    case 'gen_add': PICKER = PICKER===null ? 'chest_press' : null; render(); break;
+    case 'gen_reset': DB.gen[LIFT_DATE] = genSession(LIFT_DATE,0); save(); render(); toast('Back to the default session'); break;
+    case 'pick_close': PICKER = null; render(); break;
+    case 'roll_day':
+      ['Breakfast','Lunch','Dinner','Snack'].forEach(rollMeal);
+      buzz(); render(); toast('Rolled'); break;
+    case 'roll_clear': delete DB.roll[key()]; save(); render(); break;
     case 'cf_add': {
       const n = $('#cf_n').value.trim(); if(!n) return toast('Name it first');
       addMeal({n, k:+$('#cf_k').value||0, p:+$('#cf_p').value||0, c:+$('#cf_c').value||0, f:+$('#cf_f').value||0});
@@ -951,6 +1221,25 @@ function lastWeight(name){
   const m = p.txt.match(/^(\d+)/);
   return m ? m[1] : '';
 }
+/* Roll a meal, never repeating what's currently shown or what you ate the last 2 days. */
+function rollMeal(cat){
+  const dk = key(), list = MEALS[cat];
+  if(!DB.roll[dk]) DB.roll[dk] = {};
+  const avoid = new Set();
+  const cur = DB.roll[dk][cat];
+  if(cur!=null) avoid.add(list[cur][0]);
+  for(let back=1; back<=2; back++){
+    const d = new Date(); d.setDate(d.getDate()-back);
+    (DB.meals[key(d)]||[]).forEach(m=>avoid.add(m.n));
+  }
+  (DB.meals[dk]||[]).forEach(m=>avoid.add(m.n));
+  let opts = list.map((m,i)=>i).filter(i=>!avoid.has(list[i][0]));
+  if(!opts.length) opts = list.map((m,i)=>i).filter(i=>i!==cur);
+  if(!opts.length) opts = list.map((m,i)=>i);
+  DB.roll[dk][cat] = opts[Math.floor(Math.random()*opts.length)];
+  save();
+}
+
 function addMeal(m){
   const dk = key();
   if(!DB.meals[dk]) DB.meals[dk] = [];
