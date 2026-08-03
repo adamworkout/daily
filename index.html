@@ -111,6 +111,25 @@
     border-radius:12px;padding:12px;}
   .rolled .rname{font-size:15.5px;font-weight:650;letter-spacing:-.01em;line-height:1.3;}
 
+  /* ---------- segmented control ---------- */
+  .seg{display:flex;gap:4px;background:var(--card);border:1px solid var(--line);
+    border-radius:12px;padding:4px;margin-bottom:12px;}
+  .seg button{flex:1;background:none;border:none;border-radius:9px;padding:9px 0;
+    font-size:13.5px;font-weight:650;color:var(--tx2);cursor:pointer;}
+  .seg button.on{background:var(--card2);color:var(--tx);}
+
+  /* ---------- ingredient rows ---------- */
+  .irow{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line);cursor:pointer;}
+  .irow:first-of-type{border-top:none;}
+  .irow .txt{font-size:14.5px;line-height:1.3;}
+  .irow .note{font-size:11.5px;color:var(--tx3);margin-top:2px;}
+  .irow .plus{width:26px;height:26px;flex:0 0 26px;border-radius:8px;background:var(--card2);
+    border:1px solid var(--line);display:grid;place-items:center;font-size:16px;color:var(--tx2);}
+  .irow.sel{background:rgba(74,222,128,.07);}
+  .irow.sel .plus{background:var(--acc2);border-color:var(--acc2);color:#06240f;}
+  .qrow{display:flex;gap:6px;margin-top:11px;}
+  .qrow .btn{flex:1;padding:9px 0;}
+
   .logrow{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line);}
   .logrow .n{flex:1;font-size:14px;}
   .logrow .m{font-size:11.5px;color:var(--tx3);margin-top:2px;}
@@ -180,7 +199,9 @@ const DAYN = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const DAYFULL = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 
 const DEFAULTS = {
-  benchMax: 255,        // plan: true max is likely 250-260, not the old 285
+  benchMax: 255,        // current TRUE max — the wave is built off this
+  benchGoal: 315,       // the number you're chasing
+  benchPR: 285,         // best all-time single, for reference
   kcal: 3000, protein: 210, fat: 88, carbs: 340,
   waterGoal: 120,
   links: [
@@ -436,6 +457,260 @@ const MEALS = {
   ]
 };
 
+/* --- Ingredient database. [name, serving, kcal, protein, carbs, fat] ---
+       Values are standard USDA / label figures for the serving shown. --- */
+const ING = {
+  'Poultry & Meat':[
+    ['Chicken breast, skinless, cooked','4 oz',187,35,0,4],
+    ['Chicken thigh, skinless, cooked','4 oz',235,29,0,12],
+    ['Chicken wing, cooked','1 wing',99,9,0,7],
+    ['Rotisserie chicken, white meat','3 oz',145,26,0,4],
+    ['Rotisserie chicken, dark meat','3 oz',175,23,0,9],
+    ['Precooked chicken strips (Perdue)','3 oz',110,23,1,2],
+    ['Ground turkey 93/7, cooked','4 oz',213,31,0,9],
+    ['Ground turkey 99/1, cooked','4 oz',160,36,0,2],
+    ['Ground beef 93/7, cooked','4 oz',232,31,0,11],
+    ['Ground beef 85/15, cooked','4 oz',279,29,0,17],
+    ['Ground beef 80/20, cooked','4 oz',307,28,0,21],
+    ['Ground bison, cooked','4 oz',202,32,0,8],
+    ['Sirloin steak, cooked','4 oz',224,34,0,9],
+    ['Ribeye steak, cooked','4 oz',310,30,0,21],
+    ['Flank steak, cooked','4 oz',224,33,0,9],
+    ['Filet mignon, cooked','4 oz',227,32,0,10],
+    ['Pork tenderloin, cooked','4 oz',163,30,0,4],
+    ['Pork chop, cooked','4 oz',231,32,0,11],
+    ['Lamb chop, cooked','4 oz',294,33,0,17],
+    ['Bacon, pork','2 slices',86,6,0,7],
+    ['Turkey bacon','2 slices',70,8,1,4],
+    ['Turkey sausage links (Jennie-O)','2 links',130,14,1,8],
+    ['Chicken sausage link','1 link',140,14,3,8],
+    ['Italian sausage, pork','1 link',230,13,2,19],
+    ['Beef meatball','1 (1 oz)',70,4,2,5],
+    ['Deli turkey breast','2 oz',60,12,1,1],
+    ['Deli ham','2 oz',70,10,2,2],
+    ['Deli roast beef','2 oz',70,12,1,2],
+    ['Beef jerky','1 oz',80,13,5,1],
+    ['Chomps beef stick','1 stick',100,10,0,7],
+    ['Hot dog, beef','1 dog',186,7,2,17]
+  ],
+  'Seafood':[
+    ['Salmon, Atlantic, cooked','4 oz',233,25,0,14],
+    ['Salmon, sockeye, cooked','4 oz',200,30,0,8],
+    ['Cod, cooked','4 oz',119,26,0,1],
+    ['Tilapia, cooked','4 oz',145,30,0,3],
+    ['Halibut, cooked','4 oz',155,30,0,3],
+    ['Mahi mahi, cooked','4 oz',124,27,0,1],
+    ['Shrimp, cooked','4 oz',112,24,1,1],
+    ['Scallops, cooked','4 oz',127,24,6,1],
+    ['Crab meat','3 oz',74,15,0,1],
+    ['Imitation crab','3 oz',81,6,13,0],
+    ['Sardines, canned in water','1 can (3.75 oz)',130,22,0,5],
+    ['Salmon burger patty','1 patty',190,18,4,11]
+  ],
+  'Eggs & Dairy':[
+    ['Egg, large, whole','1 egg',72,6,0,5],
+    ['Egg white, large','1 white',17,4,0,0],
+    ['Liquid egg whites / Egg Beaters','1/2 cup',60,13,1,0],
+    ['Greek yogurt, nonfat (Fage 0%)','1 cup (170g)',100,18,6,0],
+    ['Greek yogurt, 2% (Fage)','1 cup (170g)',150,20,8,4],
+    ['Greek yogurt, whole milk','1 cup',190,17,9,10],
+    ['Flavored Greek yogurt (Chobani)','1 cup',140,12,20,2],
+    ['Skyr (Siggi’s)','1 cup',120,19,9,0],
+    ['Cottage cheese, 2%','1/2 cup',90,12,5,3],
+    ['Milk, whole','1 cup',149,8,12,8],
+    ['Milk, 2%','1 cup',122,8,12,5],
+    ['Milk, skim','1 cup',83,8,12,0],
+    ['Fairlife 2% milk','1 cup',120,13,6,5],
+    ['Almond milk, unsweetened','1 cup',30,1,1,3],
+    ['Oat milk','1 cup',120,3,16,5],
+    ['Butter','1 tbsp',102,0,0,12],
+    ['Heavy cream','1 tbsp',51,0,0,5],
+    ['Sour cream','2 tbsp',60,1,1,5],
+    ['Cream cheese','1 tbsp',50,1,1,5],
+    ['Cheddar cheese','1 oz',114,7,1,9],
+    ['Mozzarella, part-skim','1 oz',85,7,1,6],
+    ['Parmesan, grated','1 tbsp',21,2,0,1],
+    ['American cheese','1 slice',70,4,1,5],
+    ['Feta','1 oz',75,4,1,6]
+  ],
+  'Protein & Bars':[
+    ['Whey protein','1 scoop',120,25,3,1],
+    ['Casein protein','1 scoop',120,24,4,1],
+    ['Plant protein','1 scoop',130,21,6,3],
+    ['Collagen peptides','1 scoop',70,18,0,0],
+    ['Fairlife Core Power 26g','1 bottle',170,26,9,4],
+    ['Fairlife Core Power Elite 42g','1 bottle',230,42,9,3],
+    ['Premier Protein shake','1 shake',160,30,5,3],
+    ['Quest bar','1 bar',190,21,22,8],
+    ['RXBar','1 bar',210,12,24,9],
+    ['Clif Builders bar','1 bar',280,20,30,9]
+  ],
+  'Grains & Starches':[
+    ['White rice, cooked','1 cup',205,4,45,0],
+    ['Brown rice, cooked','1 cup',218,5,46,2],
+    ['Jasmine rice, cooked','1 cup',205,4,45,0],
+    ['Ready Rice pouch','1/2 pouch',190,4,41,1],
+    ['Pasta, cooked','1 cup',220,8,43,1],
+    ['Whole wheat pasta, cooked','1 cup',174,7,37,1],
+    ['Rice noodles, cooked','1 cup',190,2,42,0],
+    ['Ramen noodles, cooked','1 pack',380,8,52,14],
+    ['Quinoa, cooked','1 cup',222,8,39,4],
+    ['Couscous, cooked','1 cup',176,6,36,0],
+    ['Farro, cooked','1 cup',200,7,40,1],
+    ['Barley, cooked','1 cup',193,4,44,1],
+    ['Bread, whole wheat','1 slice',80,4,14,1],
+    ['Dave’s Killer Bread 21 Grain','1 slice',110,5,22,2],
+    ['White bread','1 slice',75,2,14,1],
+    ['Bagel, plain','1 bagel',245,10,48,1],
+    ['English muffin','1 muffin',134,4,26,1],
+    ['Burger bun','1 bun',145,5,27,2],
+    ['Tortilla, flour 8"','1 tortilla',140,4,24,4],
+    ['Tortilla, corn','1 tortilla',50,1,11,1],
+    ['Low-carb tortilla (La Banderita)','1 tortilla',50,5,15,2],
+    ['Pita bread','1 pita',165,6,33,1],
+    ['Naan','1 piece',260,9,45,5],
+    ['Cornbread','1 piece',198,4,29,7],
+    ['Panko bread crumbs','1/4 cup',110,4,23,0],
+    ['Potato, russet, baked','1 medium',168,5,37,0],
+    ['Sweet potato, baked','1 medium',103,2,24,0],
+    ['Mashed potatoes','1 cup',214,4,35,8],
+    ['Oven fries','3 oz',150,2,22,6],
+    ['Tater tots','3 oz',170,2,20,9],
+    ['Hash browns','1 cup',200,2,25,10],
+    ['Granola','1/2 cup',250,6,35,10],
+    ['Cheerios','1 cup',100,3,20,2],
+    ['Rice cake','1 cake',35,1,7,0],
+    ['Tortilla chips','1 oz',140,2,18,7],
+    ['Potato chips','1 oz',152,2,15,10],
+    ['Pretzels','1 oz',108,3,23,1],
+    ['Ritz crackers','5 crackers',80,1,10,4],
+    ['Popcorn, air-popped','3 cups',93,3,19,1]
+  ],
+  'Beans & Plant Protein':[
+    ['Black beans, canned','1/2 cup',114,8,20,0],
+    ['Pinto beans','1/2 cup',122,8,22,0],
+    ['Chickpeas','1/2 cup',135,7,22,2],
+    ['Lentils, cooked','1 cup',230,18,40,1],
+    ['Refried beans','1/2 cup',110,6,18,1],
+    ['Baked beans','1/2 cup',130,6,26,1],
+    ['Edamame, shelled','1 cup',188,18,14,8],
+    ['Tofu, firm','4 oz',94,10,2,5],
+    ['Hummus','2 tbsp',70,2,6,5],
+    ['Peanut butter','2 tbsp',190,8,7,16],
+    ['Almond butter','2 tbsp',196,7,6,18]
+  ],
+  'Vegetables':[
+    ['Broccoli, cooked','1 cup',55,4,11,1],
+    ['Green beans, cooked','1 cup',44,2,10,0],
+    ['Asparagus, cooked','1 cup',40,4,7,0],
+    ['Brussels sprouts, roasted','1 cup',78,4,11,3],
+    ['Cauliflower, cooked','1 cup',29,2,5,0],
+    ['Zucchini, cooked','1 cup',27,2,5,0],
+    ['Spinach, raw','2 cups',14,2,2,0],
+    ['Salad greens / spring mix','2 cups',20,2,4,0],
+    ['Romaine lettuce','2 cups',16,1,3,0],
+    ['Kale, raw','1 cup',33,3,6,1],
+    ['Bell pepper','1 medium',31,1,7,0],
+    ['Onion, chopped','1/2 cup',32,1,7,0],
+    ['Tomato','1 medium',22,1,5,0],
+    ['Cherry tomatoes','1 cup',27,1,6,0],
+    ['Cucumber, sliced','1 cup',16,1,4,0],
+    ['Carrots','1 cup',52,1,12,0],
+    ['Celery','1 stalk',6,0,1,0],
+    ['Mushrooms','1 cup',21,3,3,0],
+    ['Corn kernels','1 cup',143,5,31,2],
+    ['Corn on the cob','1 ear',99,3,22,1],
+    ['Green peas','1 cup',134,9,25,0],
+    ['Butternut squash, cooked','1 cup',82,2,22,0],
+    ['Frozen stir-fry veg blend','1 cup',60,3,12,0],
+    ['Steam-bag mixed veg','1 cup',70,3,13,0],
+    ['Coleslaw mix, dry','1 cup',25,1,6,0],
+    ['Sauerkraut','1/2 cup',14,1,3,0],
+    ['Jalapeño','1 pepper',4,0,1,0],
+    ['Garlic','1 clove',4,0,1,0],
+    ['Avocado','1/2 medium',120,1,6,11]
+  ],
+  'Fruit':[
+    ['Banana','1 medium',105,1,27,0],
+    ['Apple','1 medium',95,0,25,0],
+    ['Orange','1 medium',62,1,15,0],
+    ['Pear','1 medium',101,1,27,0],
+    ['Peach','1 medium',59,1,14,0],
+    ['Blueberries','1 cup',84,1,21,0],
+    ['Strawberries','1 cup',49,1,12,0],
+    ['Raspberries','1 cup',64,1,15,1],
+    ['Frozen mixed berries','1 cup',70,1,17,0],
+    ['Grapes','1 cup',104,1,27,0],
+    ['Pineapple','1 cup',82,1,22,0],
+    ['Mango','1 cup',99,1,25,0],
+    ['Watermelon','1 cup',46,1,12,0],
+    ['Cantaloupe','1 cup',54,1,13,0],
+    ['Medjool date','1 date',66,0,18,0],
+    ['Raisins','1/4 cup',108,1,29,0],
+    ['Applesauce, unsweetened','1/2 cup',51,0,14,0],
+    ['Lemon juice','1 tbsp',3,0,1,0]
+  ],
+  'Nuts, Seeds & Fats':[
+    ['Almonds','1 oz (23)',164,6,6,14],
+    ['Walnuts','1 oz',185,4,4,18],
+    ['Cashews','1 oz',157,5,9,12],
+    ['Peanuts','1 oz',161,7,5,14],
+    ['Pistachios','1 oz',159,6,8,13],
+    ['Pecans','1 oz',196,3,4,20],
+    ['Sunflower seeds','1 oz',165,5,7,14],
+    ['Trail mix','1 oz',137,4,13,9],
+    ['Chia seeds','1 tbsp',58,2,5,4],
+    ['Ground flaxseed','1 tbsp',37,1,2,3],
+    ['Olive oil','1 tbsp',119,0,0,14],
+    ['Avocado oil','1 tbsp',124,0,0,14],
+    ['Canola oil','1 tbsp',124,0,0,14],
+    ['Coconut oil','1 tbsp',121,0,0,14],
+    ['Cooking spray','1 sec spray',7,0,0,1],
+    ['Olives','5 olives',25,0,1,2]
+  ],
+  'Sauces & Condiments':[
+    ['Ketchup','1 tbsp',19,0,5,0],
+    ['Mustard','1 tsp',3,0,0,0],
+    ['Mayonnaise','1 tbsp',94,0,0,10],
+    ['Light mayo','1 tbsp',35,0,1,3],
+    ['Ranch dressing','2 tbsp',129,0,2,13],
+    ['Caesar dressing','2 tbsp',163,1,1,17],
+    ['Balsamic vinaigrette','2 tbsp',90,0,3,8],
+    ['BBQ sauce','2 tbsp',60,0,15,0],
+    ['Soy sauce','1 tbsp',9,1,1,0],
+    ['Coconut aminos','1 tbsp',10,0,2,0],
+    ['Teriyaki sauce','1 tbsp',30,1,6,0],
+    ['Sriracha','1 tsp',5,0,1,0],
+    ['Hot sauce','1 tsp',1,0,0,0],
+    ['Buffalo sauce','1 tbsp',15,0,1,1],
+    ['Salsa','2 tbsp',10,0,2,0],
+    ['Guacamole','2 tbsp',50,1,3,4],
+    ['Marinara sauce (Rao’s)','1/2 cup',90,2,6,6],
+    ['Pesto','2 tbsp',160,3,2,16],
+    ['Tzatziki','2 tbsp',30,1,2,2],
+    ['Honey','1 tbsp',64,0,17,0],
+    ['Maple syrup','1 tbsp',52,0,13,0],
+    ['Jam / jelly','1 tbsp',56,0,14,0],
+    ['Sugar','1 tsp',16,0,4,0],
+    ['Taco seasoning','1 tbsp',25,1,5,0],
+    ['Nutritional yeast','1 tbsp',20,3,2,0]
+  ],
+  'Drinks':[
+    ['Coffee, black','1 cup',2,0,0,0],
+    ['Orange juice','1 cup',112,2,26,0],
+    ['Gatorade','12 oz',80,0,21,0],
+    ['Soda, regular','12 oz',140,0,39,0],
+    ['Diet soda','12 oz',0,0,0,0],
+    ['Kombucha','1 cup',30,0,7,0],
+    ['Beer, regular','12 oz',153,2,13,0],
+    ['Light beer','12 oz',103,1,6,0],
+    ['Wine, red','5 oz',125,0,4,0],
+    ['Liquor, 80 proof','1.5 oz',97,0,0,0]
+  ]
+};
+const ING_FLAT = [];
+Object.keys(ING).forEach(c=> ING[c].forEach((x,i)=> ING_FLAT.push({c, i, x})));
+
 /* The dinner shown on the Today checklist: whatever you rolled, else the weekly default. */
 const DINNER_DEFAULT = {
   1:'Whole wheat pasta + ground turkey/beef marinara, side salad',
@@ -570,6 +845,8 @@ const CHECK_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" s
 let TAB = 'today';
 let LIFT_DATE = key();
 const SHOWALL = {};   // which meal categories have their full list expanded
+let FOODTAB = 'meals';
+let ING_Q = '', ING_CAT = null, ING_SEL = null, ING_QTY = 1;
 
 /* ---------- TODAY ---------- */
 function viewToday(){
@@ -720,7 +997,7 @@ function viewLift(){
     if(e.n === 'Bench Press (Barbell)' && u.week){
       const bw = BENCH_WAVE[u.week], max = DB.settings.benchMax;
       h += `<div class="target"><b>Week ${u.week}: ${bw.scheme}</b> · ${round5(max*bw.lo)}–${round5(max*bw.hi)} lb
-        <span style="opacity:.7">(${Math.round(bw.lo*100)}-${Math.round(bw.hi*100)}% of ${max})</span></div>`;
+        <span style="opacity:.7">(${Math.round(bw.lo*100)}-${Math.round(bw.hi*100)}% of your ${max} working max → goal ${DB.settings.benchGoal})</span></div>`;
     }
     if(prev) h += `<div class="last">Last (${prev.when}): ${prev.txt}</div>`;
     else if(e.w) h += `<div class="last" style="color:var(--tx3)">Suggested start: ${e.w} lb</div>`;
@@ -796,7 +1073,14 @@ function viewFood(){
     <div class="tiny" style="margin-top:6px">Protein is the non-negotiable — ${Math.max(0,S.protein-t.p)}g to go.</div>
   </div>
 
-  <div class="card" style="padding:13px">
+  <div class="seg">
+    <button class="${FOODTAB==='meals'?'on':''}" data-foodtab="meals">Meals</button>
+    <button class="${FOODTAB==='ing'?'on':''}" data-foodtab="ing">Ingredients</button>
+  </div>`;
+
+  if(FOODTAB === 'ing'){ return h + viewIngredients() + customHTML() + logHTML(log); }
+
+  h += `<div class="card" style="padding:13px">
     <div class="row">
       <button class="btn sm p" id="roll_day" style="flex:1">🎲 Roll today's meals</button>
       <button class="btn sm gh" id="roll_clear">Clear</button>
@@ -835,7 +1119,12 @@ function viewFood(){
     h += `</div>`;
   });
 
-  h += `<div class="card"><h2>Custom entry</h2>
+  h += customHTML() + logHTML(log);
+  return h;
+}
+
+function customHTML(){
+  return `<div class="card"><h2>Custom entry</h2>
     <div class="grid2">
       <input id="cf_n" placeholder="What was it?" style="grid-column:1/-1">
       <input id="cf_k" placeholder="kcal" inputmode="numeric">
@@ -845,15 +1134,110 @@ function viewFood(){
     </div>
     <button class="btn p" id="cf_add" style="width:100%;margin-top:10px">Add to today</button>
   </div>`;
+}
 
-  h += `<div class="card"><h2>Today's log ${log.length?`<span class="tiny">(${log.length})</span>`:''}</h2>`;
+function logHTML(log){
+  let h = `<div class="card"><h2>Today's log ${log.length?`<span class="tiny">(${log.length})</span>`:''}</h2>`;
   if(!log.length) h += `<div class="muted">Nothing logged yet.</div>`;
   log.forEach((m,i)=>{
     h += `<div class="logrow"><div class="n">${esc(m.n)}<div class="m">${m.k} kcal · ${m.p}p · ${m.c}c · ${m.f}f</div></div>
       <div class="x" data-delmeal="${i}">×</div></div>`;
   });
-  h += `</div>`;
+  return h + `</div>`;
+}
+
+/* ---------- INGREDIENTS ---------- */
+
+function ingScale(x, q){
+  return {k:Math.round(x[2]*q), p:Math.round(x[3]*q), c:Math.round(x[4]*q), f:Math.round(x[5]*q)};
+}
+function ingFreq(){
+  const c = {};
+  Object.keys(DB.meals).forEach(dk=> DB.meals[dk].forEach(m=>{ if(m.base) c[m.base]=(c[m.base]||0)+1; }));
+  return c;
+}
+
+function viewIngredients(){
+  let h = `<div class="card" style="padding:12px">
+    <input id="ing_q" placeholder="Search ${ING_FLAT.length} ingredients…" value="${esc(ING_Q)}"
+      autocomplete="off" autocorrect="off" spellcheck="false" style="width:100%">
+  </div>`;
+
+  if(ING_SEL){
+    const [c,i] = ING_SEL.split('|'); const x = ING[c] && ING[c][Number(i)];
+    if(x){
+      const m = ingScale(x, ING_QTY);
+      const qtxt = (Math.round(ING_QTY*100)/100);
+      h += `<div class="card"><div class="rolled">
+        <div class="rname">${esc(x[0])}</div>
+        <div class="tiny" style="margin-top:3px">${qtxt} × ${esc(x[1])}</div>
+        <div class="macros" style="margin-top:11px">
+          <div class="macro"><div class="v">${m.k}</div><div class="l">kcal</div></div>
+          <div class="macro"><div class="v">${m.p}</div><div class="l">protein</div></div>
+          <div class="macro"><div class="v">${m.c}</div><div class="l">carbs</div></div>
+          <div class="macro"><div class="v">${m.f}</div><div class="l">fat</div></div>
+        </div>
+        <div class="qrow">
+          <button class="btn sm gh" data-qty="-1">−1</button>
+          <button class="btn sm gh" data-qty="-0.5">−½</button>
+          <button class="btn sm" id="qty_type">${qtxt}×</button>
+          <button class="btn sm gh" data-qty="0.5">+½</button>
+          <button class="btn sm gh" data-qty="1">+1</button>
+        </div>
+        <div class="row" style="margin-top:9px">
+          <button class="btn sm p" id="ing_log" style="flex:1">Add to today</button>
+          <button class="btn sm gh" id="ing_close">Cancel</button>
+        </div>
+      </div></div>`;
+    }
+  }
+
+  h += `<div id="ing_results">${ingResultsHTML()}</div>`;
   return h;
+}
+
+function ingResultsHTML(){
+  const q = ING_Q.trim().toLowerCase();
+  let h = '';
+
+  if(q){
+    const terms = q.split(/\s+/);
+    const hits = ING_FLAT.filter(o=>{
+      const n = o.x[0].toLowerCase() + ' ' + o.c.toLowerCase();
+      return terms.every(t=>n.includes(t));
+    }).slice(0,80);
+    h += `<div class="card"><h2>${hits.length} result${hits.length===1?'':'s'}</h2>`;
+    h += hits.length ? hits.map(o=>ingRow(o.c,o.i,o.x)).join('')
+                     : `<div class="muted">Nothing matched. Use Custom entry below for one-offs.</div>`;
+    return h + `</div>`;
+  }
+
+  const freq = ingFreq();
+  const top = ING_FLAT.filter(o=>freq[o.x[0]]).sort((a,b)=>freq[b.x[0]]-freq[a.x[0]]).slice(0,10);
+  if(top.length){
+    h += `<div class="card"><h2>Your usuals</h2>${top.map(o=>ingRow(o.c,o.i,o.x,freq[o.x[0]])).join('')}</div>`;
+  }
+
+  h += `<div class="card"><h2>Browse</h2><div class="row">`;
+  Object.keys(ING).forEach(c=>{
+    h += `<button class="btn sm ${ING_CAT===c?'p':'gh'}" data-ingcat="${esc(c)}">${esc(c)}</button>`;
+  });
+  h += `</div>`;
+  if(ING_CAT && ING[ING_CAT]){
+    h += `<hr>` + ING[ING_CAT].map((x,i)=>ingRow(ING_CAT,i,x)).join('');
+  }
+  return h + `</div>`;
+}
+
+function ingRow(c,i,x,n){
+  return `<div class="irow ${ING_SEL===c+'|'+i?'sel':''}" data-ing="${esc(c)}|${i}">
+    <div style="flex:1;min-width:0">
+      <div class="txt">${esc(x[0])}</div>
+      <div class="note">${esc(x[1])} · ${x[2]} kcal · ${x[3]}p · ${x[4]}c · ${x[5]}f</div>
+    </div>
+    ${n?`<div class="tag">${n}×</div>`:''}
+    <div class="plus">+</div>
+  </div>`;
 }
 
 /* ---------- SHOP ---------- */
@@ -938,17 +1322,17 @@ function viewMore(){
     <div class="tiny" style="margin-top:10px">iOS blocks most <b>App-Prefs:</b> links from Safari. What reliably works: make a Shortcut that opens Screen Time, then use its <b>shortcuts://run-shortcut?name=YourShortcut</b> link here. Web URLs always work.</div>
   </div>
 
-  <div class="card"><h2>Targets</h2>
+  ${benchCardHTML()}
+
+  <div class="card"><h2>Nutrition targets</h2>
     <div class="grid2">
-      <label class="tiny">True bench max (lb)<input id="s_bench" value="${S.benchMax}" inputmode="numeric" style="width:100%;margin-top:4px"></label>
       <label class="tiny">Calories<input id="s_kcal" value="${S.kcal}" inputmode="numeric" style="width:100%;margin-top:4px"></label>
       <label class="tiny">Protein (g)<input id="s_pro" value="${S.protein}" inputmode="numeric" style="width:100%;margin-top:4px"></label>
       <label class="tiny">Carbs (g)<input id="s_carb" value="${S.carbs}" inputmode="numeric" style="width:100%;margin-top:4px"></label>
       <label class="tiny">Fat (g)<input id="s_fat" value="${S.fat}" inputmode="numeric" style="width:100%;margin-top:4px"></label>
       <label class="tiny">Water (oz)<input id="s_wat" value="${S.waterGoal}" inputmode="numeric" style="width:100%;margin-top:4px"></label>
     </div>
-    <button class="btn p" id="s_save" style="width:100%;margin-top:12px">Save targets</button>
-    <div class="tiny" style="margin-top:10px">Plan note: your logged working sets suggest a true max nearer 250-260 than the old 285. Build the wave off a real number.</div>
+    <button class="btn p" id="s_save" style="width:100%;margin-top:12px">Save nutrition targets</button>
   </div>
 
   <div class="card"><h2>Streak</h2>${streakHTML()}</div>
@@ -967,7 +1351,7 @@ function viewMore(){
     <div class="muted">
       <b>Nutrition:</b> ~3,000 cal, 210g protein, ~88g fat, ~340g carbs. No cheese, no oats, no tuna. Roll meals in the Food tab — it avoids repeating what you ate the last two days.<br><br>
       <b>Training style:</b> 6 exercises, 2 working sets each, last set taken to true failure. The Lift tab generates the session from your own logged exercise history — swap, edit or drop anything before you start. Bench is the one exception: it follows the 4-week wave for strength.<br><br>
-      <b>Bench 285→315:</b> 4-week wave, +5-10 lb per cycle once you hit all reps. Realistic timeline 4-6 months.<br><br>
+      <b>Bench → ${DB.settings.benchGoal}:</b> 4-week wave off your <i>current</i> working max (${DB.settings.benchMax}), not the old ${DB.settings.benchPR} PR. +5-10 lb per cycle once you hit all reps.<br><br>
       <b>Running:</b> weeks 1-2 → 15-20 min walk/jog. Weeks 3-4 → 20-25 min continuous, conversational.<br><br>
       <b>Daily mobility (5 min):</b> hip flexor 45s/side · doorway pec 45s/side · cat-cow + t-spine rotation ×10 · ankle knee-to-wall 45s/side.<br><br>
       <b>Neck/back knots:</b> band pull-aparts + face pulls on off days, foam roll 2-3x/week. If it doesn't resolve in a few weeks, see a PT.<br><br>
@@ -976,6 +1360,69 @@ function viewMore(){
   </div>
 
   <div class="tiny" style="text-align:center;padding:8px 0 4px">Built from your Unit 1, food, physique and dental plans.</div>`;
+  return h;
+}
+
+/* Best estimated 1RM from your logged bench sets (Epley), last 120 days. */
+function benchEstimate(){
+  const cut = new Date(); cut.setDate(cut.getDate()-120);
+  const cutK = key(cut);
+  let best = null;
+  Object.keys(DB.lifts).forEach(dk=>{
+    if(dk < cutK) return;
+    const sets = DB.lifts[dk]['Bench Press (Barbell)'];
+    if(!sets) return;
+    sets.forEach(s=>{
+      if(!s.w || !s.r || s.r > 12) return;
+      const e = s.w * (1 + s.r/30);
+      if(!best || e > best.e) best = {e:Math.round(e), w:s.w, r:s.r, dk};
+    });
+  });
+  return best;
+}
+
+function benchCardHTML(){
+  const S = DB.settings;
+  const cur = S.benchMax, goal = S.benchGoal, pr = S.benchPR;
+  const est = benchEstimate();
+  const pct = Math.max(0, Math.min(100, (cur/goal)*100));
+  const togo = Math.max(0, goal - cur);
+  // The wave adds 5-10 lb per completed 4-week cycle.
+  const cyclesFast = Math.ceil(togo/10), cyclesSlow = Math.ceil(togo/5);
+
+  let h = `<div class="card"><h2>Bench — ${cur} → ${goal}</h2>
+    <div style="display:flex;align-items:baseline;gap:8px">
+      <div style="font-size:30px;font-weight:700;letter-spacing:-.03em;font-variant-numeric:tabular-nums">${cur}</div>
+      <div class="muted">lb working max · ${togo} lb to go</div>
+    </div>
+    <div class="bar" style="margin-top:9px"><i style="width:${pct}%"></i></div>
+    <div class="tiny" style="margin-top:6px">${Math.round(pct)}% of the way to ${goal}${pr?` · all-time best single ${pr} lb`:''}</div>
+
+    <div class="grid2" style="margin-top:14px">
+      <label class="tiny">Current true max (lb)
+        <input id="s_bench" value="${cur}" inputmode="numeric" style="width:100%;margin-top:4px"></label>
+      <label class="tiny">Goal (lb)
+        <input id="s_bgoal" value="${goal}" inputmode="numeric" style="width:100%;margin-top:4px"></label>
+    </div>
+    <button class="btn p" id="s_bsave" style="width:100%;margin-top:11px">Save bench numbers</button>
+
+    <div class="target" style="margin-top:12px">
+      <b>Current true max</b> is what the weekly wave is calculated from — the weight you could actually hit today for a single, not your best-ever.
+      Your old 285 stays on record as a PR; the wave runs off ${cur}.
+    </div>`;
+
+  if(est){
+    const d = parseKey(est.dk).toLocaleDateString(undefined,{month:'numeric',day:'numeric'});
+    h += `<div class="last" style="margin-top:10px">Your logs estimate ~${est.e} lb (from ${est.w}×${est.r} on ${d}).${
+      Math.abs(est.e-cur)>=10 ? ` That's ${est.e>cur?'above':'below'} the ${cur} you have set — worth updating.` : ''}</div>`;
+  } else {
+    h += `<div class="tiny" style="margin-top:10px">Log some barbell bench sets and this will estimate your max for you.</div>`;
+  }
+
+  h += `<hr><div class="tiny">The wave adds 5-10 lb per completed 4-week cycle once you hit every rep. At that rate ${cur} → ${goal} is
+    <b>${cyclesFast}-${cyclesSlow} cycles</b>, roughly <b>${Math.round(cyclesFast*4/4.3)}-${Math.round(cyclesSlow*4/4.3)} months</b>.
+    Progress slows the closer you get to your ceiling, so treat the fast end as optimistic.</div>
+  </div>`;
   return h;
 }
 
@@ -1087,6 +1534,23 @@ document.addEventListener('click', e=>{
     save(); buzz(); PICKER = null; render(); toast('Added'); return;
   }
 
+  // food: sub-tabs + ingredients
+  if(el = hit('data-foodtab')){ FOODTAB = el.dataset.foodtab; ING_SEL=null; buzz(); render(); return; }
+  if(el = hit('data-ingcat')){
+    ING_CAT = ING_CAT===el.dataset.ingcat ? null : el.dataset.ingcat; render(); return;
+  }
+  if(el = hit('data-ing')){
+    const id = el.dataset.ing;
+    ING_SEL = (ING_SEL===id) ? null : id;
+    ING_QTY = 1; buzz(); render();
+    if(ING_SEL) window.scrollTo({top:0, behavior:'smooth'});
+    return;
+  }
+  if(el = hit('data-qty')){
+    ING_QTY = Math.max(0.25, Math.round((ING_QTY + Number(el.dataset.qty))*100)/100);
+    buzz(); render(); return;
+  }
+
   // food: roll
   if(el = hit('data-roll')){ rollMeal(el.dataset.roll); buzz(); render(); return; }
   if(el = hit('data-clearroll')){
@@ -1150,6 +1614,21 @@ document.addEventListener('click', e=>{
     case 'gen_add': PICKER = PICKER===null ? 'chest_press' : null; render(); break;
     case 'gen_reset': DB.gen[LIFT_DATE] = genSession(LIFT_DATE,0); save(); render(); toast('Back to the default session'); break;
     case 'pick_close': PICKER = null; render(); break;
+    case 'qty_type': {
+      const v = prompt('How many servings?', ING_QTY);
+      if(v===null) return;
+      const n = parseFloat(v);
+      if(!n || n<=0) return toast('Enter a number');
+      ING_QTY = Math.round(n*100)/100; render(); break;
+    }
+    case 'ing_close': ING_SEL = null; render(); break;
+    case 'ing_log': {
+      const [c,i] = ING_SEL.split('|'); const x = ING[c][Number(i)];
+      const m = ingScale(x, ING_QTY);
+      const label = ING_QTY===1 ? `${x[0]} (${x[1]})` : `${x[0]} — ${Math.round(ING_QTY*100)/100} × ${x[1]}`;
+      addMeal({n:label, base:x[0], k:m.k, p:m.p, c:m.c, f:m.f});
+      ING_SEL = null; ING_QTY = 1; buzz(); render(); toast('Logged'); break;
+    }
     case 'roll_day':
       ['Breakfast','Lunch','Dinner','Snack'].forEach(rollMeal);
       buzz(); render(); toast('Rolled'); break;
@@ -1175,9 +1654,16 @@ document.addEventListener('click', e=>{
       if(!l||!u) return toast('Need both fields');
       DB.settings.links.push({label:l, url:u}); save(); render(); break;
     }
+    case 's_bsave': {
+      const S = DB.settings;
+      const m = +$('#s_bench').value, g = +$('#s_bgoal').value;
+      if(m) S.benchMax = m;
+      if(g) S.benchGoal = g;
+      if(S.benchMax > S.benchPR) S.benchPR = S.benchMax;
+      save(); render(); toast('Bench numbers saved'); break;
+    }
     case 's_save': {
       const S = DB.settings;
-      S.benchMax = +$('#s_bench').value||S.benchMax;
       S.kcal = +$('#s_kcal').value||S.kcal;
       S.protein = +$('#s_pro').value||S.protein;
       S.carbs = +$('#s_carb').value||S.carbs;
@@ -1190,6 +1676,15 @@ document.addEventListener('click', e=>{
     case 'rs':
       if(confirm('Erase ALL logged data? This cannot be undone.')){ DB = seed(); save(); render(); } break;
   }
+});
+
+/* Live search — repaint only the results list so the keyboard/focus stays put. */
+document.addEventListener('input', e=>{
+  if(e.target.id !== 'ing_q') return;
+  ING_Q = e.target.value;
+  ING_CAT = null;
+  const box = document.getElementById('ing_results');
+  if(box) box.innerHTML = ingResultsHTML();
 });
 
 document.addEventListener('change', e=>{
