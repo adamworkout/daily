@@ -143,6 +143,10 @@
   .exact{font-size:15px;color:var(--tx3);padding:2px 7px;cursor:pointer;line-height:1;border-radius:7px;}
   .exact:active{background:var(--card2);}
   .exact.dz{color:var(--red);font-size:18px;}
+  .ex.cue{background:var(--card2);border-radius:11px;padding:11px 12px;margin:8px 0;border-top:none;}
+  .ex.cue .exname{font-size:12.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--tx2);}
+  .ex.cue .exset{font-size:13px;color:var(--tx);}
+  .ex.cue .note{font-size:11.5px;color:var(--tx3);}
   .exset{font-size:11.5px;color:var(--tx3);white-space:nowrap;}
   .last{font-size:11.5px;color:var(--blue);margin-top:4px;}
   .sets{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px;}
@@ -194,15 +198,21 @@
 
 /* ------------------------------ 1. PLAN DATA ---------------------------- */
 
-const UNIT_START = '2026-08-03';           // Mon Aug 3 2026 = Unit 1, Week 1
+/* The template is anchored to Monday because Monday is the heavy bench day.
+   Starting mid-week, Thu Aug 6 – Sun Aug 9 is a lead-in: run those weekday rows as
+   written, get diet and habits going, but don't cram a 7-day week into 4 days.
+   The bench wave's Week 1 starts Mon Aug 10. Unit 1 ends Sun Sep 6. */
+const LEADIN_START = '2026-08-06';
+const UNIT_START   = '2026-08-10';
 const DAYN = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const DAYFULL = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 
 const DEFAULTS = {
-  benchMax: 255,        // current TRUE max — the wave is built off this
+  benchMax: 275,        // current working max — the wave is built off this
   benchGoal: 315,       // the number you're chasing
   benchPR: 285,         // best all-time single, for reference
-  kcal: 3000, protein: 210, fat: 88, carbs: 340,
+  // Unit 1 revision: fat-loss deficit. Training days ~2,875 / rest days ~2,550.
+  kcal: 2875, kcalRest: 2550, protein: 225, fat: 75, carbs: 325,
   waterGoal: 120,
   links: [
     {label:'Screen Time',  url:'App-Prefs:SCREEN_TIME'},
@@ -215,79 +225,112 @@ const DEFAULTS = {
 /* --- Exercise library. Built from your Strong export (2024-06 → 2026-07).
        Second number = a recent working load, used as the default prompt value. --- */
 const POOL = {
-  chest_heavy:[['Bench Press (Barbell)',185],['Incline Bench Press (Barbell)',185],['Bench Press (Dumbbell)',100],['Iso-Lateral Chest Press (Machine)',195],['Supine Press',280],['Legs-Up Bench Press (Barbell)',135]],
+  // Monday's heavy slot stays FLAT barbell — incline is deliberately excluded so it can't
+  // creep back in as the primary lift. This is the 315 movement.
+  chest_heavy:[['Bench Press (Barbell)',185],['Bench Press (Dumbbell)',100],['Decline Bench Press (Barbell)',175],['Iso-Lateral Chest Press (Machine)',195],['Supine Press',280],['Legs-Up Bench Press (Barbell)',135]],
+  // Flat / decline pressing — the lower-chest fix. Friday's main press pulls from here.
+  chest_flat:[['Bench Press (Barbell)',185],['Decline Bench Press (Barbell)',175],['Decline Bench Press (Dumbbell)',90],['Bench Press (Dumbbell)',100],['Chest Press (Machine)',150],['Iso-Lateral Chest Press (Machine)',195],['Close-Grip Bench Press',155]],
   chest_press:[['Incline Bench Press (Smith Machine)',205],['Incline Bench Press (Dumbbell)',80],['Chest Press (Machine)',150],['Iso-Lateral Chest Press (Machine)',195],['Close-Grip Bench Press',155],['Bench Press (Dumbbell)',100],['Incline Bench Press (Barbell)',185]],
   chest_iso:[['Chest Fly',260],['Chest Dip',0],['Cable Crossover (High-To-Low)',55],['Cable Crossover (Low-To-High)',55],['Chest Fly (5 Second Hold)',160],['Incline Chest Fly (Cable)',50],['Close Dips (Bench)',0],['Seated Chest Fly (Cable)',33]],
+  // Lower-pec biased isolation — flat/decline flyes and high-to-low, never incline.
+  chest_lower:[['Chest Dip',0],['Cable Crossover (High-To-Low)',55],['Decline Chest Fly (Cable)',50],['Chest Fly',260],['Chest Fly (5 Second Hold)',160],['Close Dips (Bench)',0]],
   shoulder_press:[['Seated Overhead Press (Smith Machine)',115],['Shoulder Press (Plate Loaded)',192],['Shoulder Press (Machine)',180],['Seated Overhead Press (Dumbbell)',60],['Overhead Press (Smith Machine)',105],['Overhead Press (Dumbbell)',60]],
   lateral:[['Lateral Raise (Dumbbell)',25],['Lateral Raise (Cable)',30],['Front Raise (Plate)',25]],
   rear_delt:[['Reverse Fly (Machine)',160],['Face Pull (Cable)',180],['Reverse Fly (Cable)',25]],
   triceps:[['Preacher Tricep Extension (Machine)',140],['Cross-Body Tricep Extension',25],['Tricep Extension (Rope)',110],['Triceps Extension (Machine)',205],['Triceps Extension (Cable)',95],['Skullcrusher (Barbell)',60],['Triceps Extension (Dumbbell)',50],['Triceps Pushdown (Cable - Straight Bar)',70],['Triceps Press',160]],
-  back_vert:[['Wide Pull Up',0],['Pull Up',0],['Close Pull Up',0],['Lat Pulldown (Machine)',250],['Lat Pulldown (Plate-Loaded)',270],['Lat Pulldown - Close-Grip',145],['Kneeling One Arm Lat Pulldown',135]],
+  back_vert:[['Wide Pull Up',0],['Chin Up',0],['Pull Up',0],['Close Pull Up',0],['Lat Pulldown (Machine)',250],['Lat Pulldown (Plate-Loaded)',270],['Lat Pulldown - Close-Grip',145],['Kneeling One Arm Lat Pulldown',135]],
   back_horiz:[['Seated Wide-Grip Row (Cable)',175],['Bent Over Row (Barbell)',185],['Bent Over One Arm Row (Dumbbell)',100],['Seated Row (Machine)',165],['Inverted Row (Bodyweight)',0],['Straight-Arm Pushdown (Rope)',70]],
   traps:[['Shrug (Barbell)',185],['Shrug (Dumbbell)',100],['Back Extension',45],['Behind-the-Back Forearm Curl (Barbell)',135]],
-  biceps:[['Dependent Curl',140],['Zottman Curl',30],['Preacher Curl (Machine)',165],['Hammer Curl (Dumbbell)',50],['Bicep Curl (Plate-Loaded)',125],['Reverse Curl (Barbell)',85],['Preacher Curl (Barbell)',75],['Standing Preacher Drag Curl',110],['Arm Curl (Cable)',35],['Bicep Curl (Machine)',120],['Concentration Curl (Dumbbell)',40],['Crossbody Curls',30]],
+  biceps:[['Incline Curl (Dumbbell)',30],['Hammer Curl (Dumbbell)',50],['Dependent Curl',140],['Zottman Curl',30],['Preacher Curl (Machine)',165],['Hammer Curl (Dumbbell)',50],['Bicep Curl (Plate-Loaded)',125],['Reverse Curl (Barbell)',85],['Preacher Curl (Barbell)',75],['Standing Preacher Drag Curl',110],['Arm Curl (Cable)',35],['Bicep Curl (Machine)',120],['Concentration Curl (Dumbbell)',40],['Crossbody Curls',30]],
   quad_comp:[['Hack Squat',285],['Squat (Barbell)',185],['Squat (Smith Machine)',182],['Leg Press',400],['Bulgarian Split Squat',55],['Hack Sissy Squat',155],['Trap Bar Deadlift',330]],
   quad_iso:[['Leg Extension (Machine)',247],['Sissy Squats',0],['Side Lunges',30],['ATG Split Squat',30],['Walking Lunge',40]],
   ham:[['Lying Leg Curl (Machine)',200],['Seated Leg Curl (Machine)',107],['Romanian Deadlift (Cable)',235],['Romanian Deadlift (Dumbbell)',75],['Nordic Hamstring Curl',0],['Single Leg Romanian Deadlift',45],['Stiff Leg Deadlift (Cable)',235],['Lying Leg Curl (Plate-Loaded)',205]],
-  glute:[['Hip Thrust',225],['Glute Kickback (Machine)',110],['Hip Abductor (Machine)',155],['Hip Adductor (Machine)',140],['Adductor Leg Press',437],['Back Extension (Machine)',305]],
-  calf:[['Seated Calf Raise (Plate Loaded)',105],['Standing Calf Raise (Machine)',180],['Calf Press on Seated Leg Press',350],['Calf Extension (Machine)',280],['Standing Calf Raise (Bodyweight)',0],['Standing Calf Raise (Smith Machine)',245],['Seated Calf Raise (Plate Loaded, Pointed Out)',70],['Seated Calf Raise (Plate Loaded, Pointed In)',70],['Tibialis Raise',0]],
-  ab:[['Cable Crunch',100],['Decline Crunch',45],['Hanging Leg Raise',0],['Crunch (Machine)',205],['Ab Machine',240],['Back Supported Leg Raise',0],['Resistance Knee Raises',0]],
-  oblique:[['Side Bend (Cable)',100],['Side Bend (Dumbbell)',80],['Side Bend (Plate)',45],['Side Extension',45]],
-  plyo:[['Box Jumps',0],['Depth Jumps',0],['Broad Jumps',0],['Split Stance Exchanges',0],['Icky Shuffle',0],['2 In, 2 Out',0],['Side-to-Side Resistance Band',0]],
-  mobility:[['Mobility / Yoga Flow',0],['Foam Roll — thoracic spine',0],['Easy Run',0]]
+  // Guaranteed hinge/thrust every Saturday — no longer optional.
+  hinge:[['Romanian Deadlift (Cable)',235],['Romanian Deadlift (Dumbbell)',75],['Stiff Leg Deadlift (Cable)',235],['Hip Thrust',225],['Trap Bar Deadlift',330],['Single Leg Romanian Deadlift',45]],
+  ham_curl:[['Lying Leg Curl (Machine)',200],['Seated Leg Curl (Machine)',107],['Nordic Hamstring Curl',0],['Lying Leg Curl (Plate-Loaded)',205]],
+  glute:[['Hip Thrust (Plate-Loaded)',225],['Hip Thrust',225],['Glute Kickback (Machine)',110],['Hip Abductor (Machine)',155],['Hip Adductor (Machine)',140],['Adductor Leg Press',437],['Back Extension (Machine)',305]],
+  // Calves get heavier loading, not just more sets. Bodyweight variants dropped from the
+  // main pools — they were the reason the volume wasn't translating to size.
+  calf:[['Seated Calf Raise (Plate Loaded)',105],['Standing Calf Raise (Machine)',180],['Calf Press on Seated Leg Press',350],['Calf Extension (Machine)',280],['Standing Calf Raise (Smith Machine)',245],['Seated Calf Raise (Plate Loaded, Pointed Out)',70],['Seated Calf Raise (Plate Loaded, Pointed In)',70]],
+  calf_standing:[['Standing Calf Raise (Machine)',180],['Standing Calf Raise (Smith Machine)',245],['Calf Extension (Machine)',280]],
+  calf_seated:[['Seated Calf Raise (Plate Loaded)',105],['Calf Press on Seated Leg Press',350],['Seated Calf Raise (Plate Loaded, Pointed Out)',70],['Seated Calf Raise (Plate Loaded, Pointed In)',70]],
+  // No-gym days (Thu/Sun) — bodyweight only.
+  calf_bw:[['Standing Calf Raise (Bodyweight)',0],['Single-Leg Calf Raise (Bodyweight)',0],['Tibialis Raise',0]],
+  ab:[['Cable Crunch',100],['Decline Crunch',45],['Hanging Leg Raise',0],['Reverse Crunch',0],['Flutter Kicks',0],['Plank',0],['Dragon Flag',0],['Crunch (Machine)',205],['Ab Machine',240],['Back Supported Leg Raise',0],['Resistance Knee Raises',0]],
+  oblique:[['Side Bend (Plate)',45],['Decline Russian Twists',0],['Side Bend (Cable)',100],['Side Bend (Dumbbell)',80],['Side Extension',45]],
+  plyo:[['Box Jump',0],['Depth Jump',0],['Broad Jump',0],['Split Stance Exchanges',0],['Icky Shuffle',0],['2 In, 2 Out',0],['Side-to-Side Resistance Band',0]],
+  mobility:[['Mobility / Yoga Flow',0],['Foam Roll — thoracic spine',0],['Easy Run',0],['Easy Run (optional)',0]]
 };
 
 const POOL_LABEL = {
-  chest_heavy:'Chest — heavy press', chest_press:'Chest — press', chest_iso:'Chest — isolation',
+  chest_heavy:'Chest — heavy flat press', chest_flat:'Chest — flat / decline press',
+  chest_press:'Chest — press', chest_iso:'Chest — isolation', chest_lower:'Lower chest',
   shoulder_press:'Shoulders — press', lateral:'Shoulders — lateral', rear_delt:'Shoulders — rear delt',
-  triceps:'Triceps', back_vert:'Back — vertical pull', back_horiz:'Back — row', traps:'Traps / lower back',
-  biceps:'Biceps', quad_comp:'Quads — compound', quad_iso:'Quads — isolation', ham:'Hamstrings',
-  glute:'Glutes / hips', calf:'Calves', ab:'Abs', oblique:'Obliques', plyo:'Jumps / plyo', mobility:'Mobility & cardio'
+  triceps:'Triceps', back_vert:'Back — vertical pull (width)', back_horiz:'Back — row', traps:'Traps / lower back',
+  biceps:'Biceps', quad_comp:'Quads — compound', quad_iso:'Quads — isolation',
+  ham:'Hamstrings', hinge:'Hinge — RDL / hip thrust', ham_curl:'Hamstring curl',
+  glute:'Glutes / hips', calf:'Calves', calf_standing:'Calves — standing', calf_seated:'Calves — seated', calf_bw:'Calves — bodyweight',
+  ab:'Abs', oblique:'Obliques', plyo:'Jumps / plyo', mobility:'Mobility & cardio'
 };
+
+/* Priority groups (legs, calves, back width, biceps) — flagged in the UI. */
+const PRIORITY = new Set(['quad_comp','quad_iso','ham','hinge','ham_curl','glute',
+                          'calf','calf_standing','calf_seated','calf_bw','back_vert','biceps','chest_lower']);
 
 /* Failure-style default schemes — low sets, high effort. */
 const SCHEME = {
   chest_heavy:'2 sets · 5-8, last set to failure',
+  chest_flat:'2 sets · 6-10, last set to failure',
   chest_press:'2 sets · 6-10, last set to failure',
   chest_iso:'2 sets to failure · 10-15',
+  chest_lower:'3 sets to failure · full stretch, slight forward lean',
   shoulder_press:'2 sets · 6-10, last set to failure',
   lateral:'2 sets to failure · 12-20',
   rear_delt:'2 sets to failure · 12-20',
   triceps:'2 sets to failure · 8-15',
-  back_vert:'2 sets · 5-10, last set to failure',
+  back_vert:'3 sets · 6-10, last two to failure',
   back_horiz:'2 sets · 6-10, last set to failure',
   traps:'2 sets to failure · 10-15',
   biceps:'2 sets to failure · 8-12',
-  quad_comp:'2 sets · 5-8, last set to failure',
+  quad_comp:'3 sets · 5-8, last set to failure',
   quad_iso:'2 sets to failure · 10-15',
   ham:'2 sets · 8-12, last set to failure',
+  hinge:'3-4 sets · 6-10, last set to failure',
+  ham_curl:'2-3 sets to failure · 8-12',
   glute:'2 sets to failure · 10-15',
-  calf:'2 sets to failure · 12-20, pause the stretch',
+  calf:'4 sets · 8-12 HEAVY, 2s pause in the stretch, slow negative',
+  calf_standing:'4 sets · 8-12 HEAVY, 2s pause in the stretch',
+  calf_seated:'4 sets · 10-15 heavy, full stretch, slow negative',
+  calf_bw:'3 sets · 15-25, full range off a step',
   ab:'2 sets to failure · 12-20',
   oblique:'2 sets to failure · 15/side',
   plyo:'3×5 — land soft, quality over height',
   mobility:'as prescribed'
 };
 
-/* Slot structure per weekday. The generator fills each slot from its pool. */
+/* Slot structure per weekday. The generator fills each slot from its pool.
+   Revised Aug 2026: catch-up volume on legs, calves, back width, biceps, lower chest. */
 const DAYPLAN = {
   1:{name:'Push — Heavy (Bench Focus)', slots:[
       {p:'chest_heavy', anchor:'Bench Press (Barbell)', bench:true},
-      {p:'shoulder_press'},{p:'chest_press'},{p:'chest_iso'},{p:'lateral'},{p:'triceps'}]},
-  2:{name:'Pull — Back / Biceps', slots:[
-      {p:'back_vert'},{p:'back_horiz'},{p:'rear_delt'},{p:'biceps'},{p:'biceps'},{p:'traps'}]},
+      {p:'shoulder_press'},{p:'chest_press'},{p:'chest_lower'},{p:'lateral'},{p:'triceps'}]},
+  2:{name:'Pull — Back Width / Biceps', slots:[
+      {p:'back_vert'},{p:'back_vert'},{p:'back_horiz'},
+      {p:'biceps'},{p:'biceps'},{p:'biceps'},{p:'rear_delt'}]},
   3:{name:'Legs — Quad Focus + Jumps', slots:[
-      {p:'quad_comp'},{p:'quad_iso'},
+      {p:'quad_comp'},{p:'quad_comp'},{p:'quad_iso'},
       {fix:['Single Leg Extension 30sec Hold → Failure',60], s:'2 sets — 30s hold, then reps to failure'},
       {p:'calf'},{p:'ab'},{p:'plyo'}]},
   4:{name:'Easy Run + Calves / Abs', slots:[
       {fix:['Easy Run',0], s:'20-25 min, conversational', time:true},
-      {p:'calf'},{p:'calf'},{p:'ab'},{p:'oblique'},
+      {p:'calf_standing'},{p:'calf_seated'},{p:'ab'},{p:'oblique'},
       {fix:['Mobility / Yoga Flow',0], s:'15-20 min', time:true}]},
-  5:{name:'Push — Volume', slots:[
-      {p:'chest_press'},{p:'chest_iso'},{p:'chest_iso'},{p:'triceps'},{p:'triceps'},{p:'lateral'}]},
+  5:{name:'Push — Volume (Flat / Lower Chest)', slots:[
+      {p:'chest_flat'},{p:'chest_lower'},{p:'chest_iso'},
+      {p:'triceps'},{p:'triceps'},{p:'lateral'}]},
   6:{name:'Legs — Hamstring / Glute + Jumps', slots:[
-      {p:'ham'},{p:'ham'},{p:'glute'},{p:'calf'},{p:'ab'},{p:'plyo'}]},
+      {p:'hinge'},{p:'ham_curl'},{p:'glute'},{p:'quad_iso'},
+      {p:'calf'},{p:'ab'},{p:'plyo'}]},
   0:{name:'Easy Run or Rest + Mobility', slots:[
       {fix:['Easy Run (optional)',0], s:'20-25 min', time:true},
       {fix:['Mobility / Yoga Flow',0], s:'15-20 min', time:true},
@@ -298,8 +341,125 @@ const BENCH_WAVE = {
   1:{scheme:'5×5', lo:.70, hi:.75},
   2:{scheme:'4×4', lo:.77, hi:.80},
   3:{scheme:'3×3', lo:.82, hi:.85},
-  4:{scheme:'Test — new 1-2RM', lo:.90, hi:1.00}
+  4:{scheme:'Test — attempt the goal', lo:.90, hi:1.00, test:true}
 };
+
+/* =========================================================================
+   PRESCRIBED TEMPLATES — the six Strong templates, exactly as written.
+   `cue` rows are instructions, not loggable sets. `wks` restricts a row to
+   certain weeks of the wave. Everything else logs normally.
+   ========================================================================= */
+const MOBILITY_CUE = {cue:true, n:'Mobility (post-workout) — 5 min',
+  s:'Hip flexor · doorway pec · cat-cow · ankle rock'};
+const GENERAL_WARMUP = {cue:true, n:'General warm-up — 5 min',
+  s:'Light cardio + leg swings, arm circles, band pull-aparts, bodyweight squats'};
+
+const TEMPLATE = {
+  1:{name:'Mon — Push Heavy (Bench Focus)', ex:[
+    GENERAL_WARMUP,
+    {cue:true, n:'Warm-up — Bench ramp', s:'Bar×10 → 95×5 → 135×3 → 165×2', wks:[1,2,3],
+      note:'Skip ahead to working sets once these feel snappy'},
+    {cue:true, n:'Warm-up — Test day ladder', s:'Bar×10 → 135×5 → 185×3 → 225×2 → 255×1 → 275×1 → rest 3 min', wks:[4],
+      note:'Then attempt 315'},
+    {n:'Bench Press (Barbell)', pool:'chest_heavy', w:200, bench:true},
+    {n:'Seated Overhead Press (Smith Machine)', s:'3×8-10', w:115, pool:'shoulder_press', note:'1 light warm-up set first'},
+    {n:'Chest Dip', s:'3×8-12', w:0, pool:'chest_lower', note:'Add weight once bodyweight gets easy'},
+    {n:'Lateral Raise (Dumbbell)', s:'3×12-15', w:25, pool:'lateral'},
+    {n:'Preacher Tricep Extension (Machine)', s:'3×10-12', w:140, pool:'triceps'},
+    MOBILITY_CUE]},
+
+  2:{name:'Tue — Pull (Back / Biceps)', ex:[
+    {cue:true, n:'Warm-up', s:'1 light set of Wide Pull Up (assisted), or 5 min band pull-aparts',
+      note:'Shoulders and lats before loading'},
+    {n:'Wide Pull Up', s:'4×6-10', w:0, pool:'back_vert', note:'Priority movement — back width'},
+    {n:'Chin Up', s:'3×6-10', w:0, pool:'back_vert', note:'Reintroduced — underhand, hits lats and biceps together'},
+    {n:'Bent Over Row (Barbell)', s:'3×8-10', w:185, pool:'back_horiz', note:'1 light warm-up set first — back thickness'},
+    {n:'Lat Pulldown (Plate-Loaded)', s:'3×10-12', w:270, pool:'back_vert', note:'Back width'},
+    {n:'Face Pull (Cable)', s:'3×15-20', w:180, pool:'rear_delt', note:'Reintroduced — replaces Reverse Fly'},
+    {n:'Incline Curl (Dumbbell)', s:'3×10-12', w:30, pool:'biceps', note:'Reintroduced — long-head stretch, the angle you were missing'},
+    {n:'Hammer Curl (Dumbbell)', s:'3×10-12', w:50, pool:'biceps', note:'Reintroduced — brachialis, arm thickness'},
+    {n:'Decline Crunch', s:'3×15', w:45, pool:'ab', note:'Low fatigue cost, doesn’t compete with pulling'},
+    {n:'Side Bend (Plate)', s:'3×12-15', w:45, pool:'oblique', note:'A visible six-pack needs the sides too'},
+    MOBILITY_CUE]},
+
+  3:{name:'Wed — Legs Quad + Jumps', ex:[
+    {cue:true, n:'Warm-up — Squat ramp', s:'Bar×10, then 2 light ramp-up sets',
+      note:'Knees and hips need this more than any other day'},
+    {n:'Squat (Barbell)', s:'4×6-8', w:185, pool:'quad_comp', note:'Primary quad compound'},
+    {n:'Leg Press', s:'3×10-12', w:400, pool:'quad_comp', note:'Reintroduced — second compound, less spinal load'},
+    {n:'Bulgarian Split Squat', s:'3×8-10 per leg', w:55, pool:'quad_comp', note:'Reintroduced — unilateral quad/glute'},
+    {n:'Leg Extension (Machine)', s:'3×12-15', w:247, pool:'quad_iso', note:'Finisher'},
+    {n:'Seated Calf Raise (Plate Loaded)', s:'4×10-12', w:105, pool:'calf_seated', note:'Heavier and slower than before — push closer to failure'},
+    {cue:true, n:'Jump warm-up', s:'2 sub-max practice jumps', note:'High impact — don’t open at max effort'},
+    {n:'Box Jump', s:'3×5', w:0, pool:'plyo', note:'Land soft'},
+    {n:'Depth Jump', s:'3×5', w:0, pool:'plyo'},
+    {n:'Broad Jump', s:'3×5', w:0, pool:'plyo'},
+    MOBILITY_CUE]},
+
+  4:{name:'Thu — Run + Calves / Abs (No Gym)', ex:[
+    {cue:true, n:'Warm-up — 5 min brisk walk', s:'Before the easy run',
+      note:'Protects calves and Achilles given the added calf volume'},
+    {n:'Easy Run', s:'20-25 min', w:0, time:true, pool:'mobility'},
+    {n:'Standing Calf Raise (Bodyweight)', s:'3×20-25', w:0, pool:'calf_bw', note:'Use a stair edge or curb for full range'},
+    {n:'Tibialis Raise', s:'3×15-20', w:0, pool:'calf_bw', note:'Heel-elevated wall walks work fine'},
+    {n:'Reverse Crunch', s:'3×15-20', w:0, pool:'ab', note:'Swapped from hanging leg raise — no bar needed'},
+    {n:'Flutter Kicks', s:'3×20-30 sec', w:0, pool:'ab', note:'Log the seconds in the reps field'},
+    {n:'Mobility / Yoga Flow', s:'15-20 min', w:0, time:true, pool:'mobility', note:'The full session, not the daily 5-min routine'}]},
+
+  5:{name:'Fri — Push Volume (Lower Chest)', ex:[
+    {cue:true, n:'Warm-up — Decline ramp', s:'1-2 light ramp-up sets',
+      note:'Chest is already fatigued from Monday — don’t skip this'},
+    {n:'Decline Bench Press (Barbell)', s:'3×10-12', w:175, pool:'chest_flat', note:'Reintroduced — most direct lower-chest angle you have'},
+    {n:'Chest Fly', s:'3×12-15', w:260, pool:'chest_lower', note:'Flat or decline angle, not incline'},
+    {n:'Chest Dip', s:'3×8-12', w:0, pool:'chest_lower', note:'Full ROM, slight forward lean, controlled negative'},
+    {n:'Incline Bench Press (Smith Machine)', s:'2×10-12', w:205, pool:'chest_press', note:'Reduced role — secondary this week, not primary'},
+    {n:'Skullcrusher (Barbell)', s:'3×10-12', w:60, pool:'triceps'},
+    {n:'Straight-Arm Pushdown (Rope)', s:'3×12-15', w:70, pool:'back_horiz'},
+    MOBILITY_CUE]},
+
+  6:{name:'Sat — Legs Ham / Glute + Jumps', ex:[
+    {cue:true, n:'Warm-up — Deadlift ramp', s:'Bar×10, then 2 light ramp-up sets', wks:[1,3],
+      note:'Heaviest posterior-chain movement in the plan'},
+    {cue:true, n:'Warm-up', s:'1-2 light sets, bodyweight or light dumbbells', wks:[2,4]},
+    {n:'Trap Bar Deadlift', s:'3×5-6', w:330, pool:'hinge', wks:[1,3],
+      note:'Reintroduced — alternates with the single-leg RDL so Saturday isn’t overloaded every week'},
+    {n:'Single Leg Romanian Deadlift', s:'4×8-10', w:45, pool:'hinge', wks:[2,4],
+      note:'Alternates with the trap bar deadlift'},
+    {n:'Hip Thrust (Plate-Loaded)', s:'3×10-12', w:225, pool:'glute', note:'1 light warm-up set first — every week'},
+    {n:'Nordic Hamstring Curl', s:'3×6-8', w:0, pool:'ham_curl'},
+    {n:'Seated Leg Curl (Machine)', s:'3×10-12', w:107, pool:'ham_curl'},
+    {n:'Standing Calf Raise (Bodyweight)', s:'3×15-20', w:0, pool:'calf_bw'},
+    {cue:true, n:'Jump warm-up', s:'2 sub-max practice jumps', note:'Legs are already fatigued — extra important today'},
+    {n:'Box Jump', s:'3×5', w:0, pool:'plyo'},
+    {n:'Depth Jump', s:'3×5', w:0, pool:'plyo'},
+    {n:'Broad Jump', s:'3×5', w:0, pool:'plyo'},
+    MOBILITY_CUE]},
+
+  0:{name:'Sun — Run or Rest + Mobility', ex:[
+    {n:'Easy Run (optional)', s:'20-25 min', w:0, time:true, pool:'mobility'},
+    {n:'Mobility / Yoga Flow', s:'15-20 min', w:0, time:true, pool:'mobility', note:'Same full session as Thursday'},
+    {n:'Plank', s:'3×30-45 sec', w:0, pool:'ab', note:'Log the seconds in the reps field'},
+    {n:'Decline Russian Twists', s:'3×15-20 per side', w:0, pool:'oblique'},
+    {n:'Dragon Flag', s:'3×5-8', w:0, pool:'ab', note:'Negatives are fine. Drop this one first if it isn’t feeling right'}]}
+};
+
+/* The prescribed session for a date, with week-specific rows filtered in. */
+function templateFor(dk){
+  const d = parseKey(dk), t = TEMPLATE[d.getDay()];
+  const u = unitInfo(d);
+  const wk = u.week || 1;              // lead-in and pre-unit days follow week 1
+  const ex = t.ex.filter(e=> !e.wks || e.wks.includes(wk)).map(e=>{
+    const row = Object.assign({}, e);
+    if(row.bench){
+      const bw = BENCH_WAVE[wk], max = DB.settings.benchMax;
+      row.s = bw.test ? `Test — attempt ${DB.settings.benchGoal} lb for 1-2`
+                      : `${bw.scheme} @ ${round5(max*bw.lo)}-${round5(max*bw.hi)} lb`;
+      row.w = bw.test ? DB.settings.benchGoal : round5(max*bw.lo);
+    }
+    return row;
+  });
+  return {name:t.name, ex, src:'template'};
+}
 
 /* --- Daily checklist, grouped by when it actually happens --- */
 function blocksFor(d){
@@ -308,15 +468,20 @@ function blocksFor(d){
   const runDay = (dow===4||dow===0);
   const w = unitInfo(d);
 
-  const trainItems = [{id:'train', t:DAYPLAN[dow].name, note:'Log it in the Lift tab', tag:'key'}];
+  const trainItems = [{id:'train', t:TEMPLATE[dow].name, note:'Log it in the Lift tab', tag:'key'}];
   if(legDay) trainItems.push({id:'jumps', t:'Jump work — box / depth / broad, 3×5 each'});
   if(runDay) trainItems.push({id:'yoga',  t:'Mobility / yoga session, 15-20 min'});
-  if(dow===1) trainItems.unshift({id:'benchnote', t:`Bench: ${BENCH_WAVE[w.week].scheme} @ ${Math.round(BENCH_WAVE[w.week].lo*100)}-${Math.round(BENCH_WAVE[w.week].hi*100)}%`, note:'One paused rep on set 1'});
+  if(dow===1 && BENCH_WAVE[w.week]){
+    const bw = BENCH_WAVE[w.week];
+    trainItems.unshift(bw.test
+      ? {id:'benchnote', t:`Bench test — attempt ${DB.settings.benchGoal} lb`, note:'Work up in singles. Whatever you hit becomes the new max.', tag:'key'}
+      : {id:'benchnote', t:`Bench: ${bw.scheme} @ ${Math.round(bw.lo*100)}-${Math.round(bw.hi*100)}%`, note:'One paused rep on set 1'});
+  }
 
   const evening = [
     {id:'dinner', t:'Dinner — '+dinnerFor(d)},
     {id:'fishoil', t:'Fish oil, 1-2g EPA/DHA (with food)'},
-    {id:'protein', t:'Protein target hit — 210g', tag:'key'},
+    {id:'protein', t:`Protein target hit — ${DB.settings.protein}g`, note:'Raised for the deficit — this is what protects muscle', tag:'key'},
     {id:'water3', t:'Water: 100-135 oz total'},
     {id:'brushpm', t:'Brush 2 min'},
     {id:'floss', t:'Floss', note:'Right after brushing — that pairing is what makes it stick'},
@@ -741,7 +906,7 @@ const SHOP_BASE = {
 /* --------------------------- 2. STORAGE -------------------------------- */
 
 const KEY = 'daily_os_v1';
-function seed(){ return {checks:{}, lifts:{}, meals:{}, water:{}, weight:{}, shopChecked:{}, shopExtra:[], settings:{...DEFAULTS}, open:{}, gen:{}, roll:{}}; }
+function seed(){ return {checks:{}, lifts:{}, meals:{}, water:{}, weight:{}, shopChecked:{}, shopExtra:[], settings:{...DEFAULTS}, open:{}, gen:{}, roll:{}, planV:4}; }
 let DB;
 try{
   DB = JSON.parse(localStorage.getItem(KEY)) || seed();
@@ -749,6 +914,16 @@ try{
   ['checks','lifts','meals','water','weight','shopChecked','open','gen','roll'].forEach(k=>{ if(!DB[k]) DB[k]={}; });
   if(!Array.isArray(DB.shopExtra)) DB.shopExtra=[];
 }catch(e){ DB = seed(); }
+
+/* Plan revision 2 (Aug 2026): fat-loss deficit + physique-priority split.
+   Forces the new nutrition numbers over any saved older ones and clears cached
+   sessions so future days regenerate against the revised template. Logs are untouched. */
+if(DB.planV !== 4){
+  ['kcal','kcalRest','protein','fat','carbs','benchMax','benchGoal'].forEach(k=> DB.settings[k] = DEFAULTS[k]);
+  DB.gen = {};                 // drop cached sessions so the templates take over
+  DB.planV = 4;
+  save();
+}
 function save(){ try{ localStorage.setItem(KEY, JSON.stringify(DB)); }catch(e){ toast('Storage full — try exporting'); } }
 
 /* ---------------------------- 3. HELPERS -------------------------------- */
@@ -768,12 +943,21 @@ function toast(msg){
 
 /* Which unit + week of the 4-week block are we in? Keeps cycling past Aug 30. */
 function unitInfo(d){
-  const start = parseKey(UNIT_START);
-  const days = Math.floor((new Date(d.getFullYear(),d.getMonth(),d.getDate()) - start)/864e5);
-  if(days < 0){ return {unit:1, week:1, pre:true, daysTo:-days}; }
+  const start = parseKey(UNIT_START), lead = parseKey(LEADIN_START);
+  const dd = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const days = Math.floor((dd - start)/864e5);
+  if(days < 0){
+    const ld = Math.floor((dd - lead)/864e5);
+    const span = Math.round((start - lead)/864e5);
+    // week:0 during the lead-in — that's what keeps the bench wave from firing early.
+    if(ld >= 0) return {unit:1, week:0, leadin:true, dayOf:ld+1, span, pre:false};
+    return {unit:1, week:0, pre:true, daysTo:-ld};
+  }
   const wk = Math.floor(days/7);
   return {unit: Math.floor(wk/4)+1, week: (wk%4)+1, pre:false};
 }
+/* Sunday that closes out the current 4-week unit. */
+function unitEnd(){ const e = parseKey(UNIT_START); e.setDate(e.getDate()+27); return e; }
 
 function currentBlockId(blocks){
   const h = new Date().getHours() + new Date().getMinutes()/60;
@@ -806,16 +990,22 @@ function genSession(dk, salt){
   return {name:plan.name, ex, salt:salt||0};
 }
 
+/* Default is the prescribed template. DB.gen only holds a session once you've
+   edited it or rolled a random one — otherwise the template stays live, so
+   changing your bench max flows straight through to Monday's loads. */
 function sessionFor(dk){
-  if(!DB.gen[dk]){ DB.gen[dk] = genSession(dk, 0); save(); }
   const s = DB.gen[dk];
-  if(!s.ex) { DB.gen[dk] = genSession(dk,0); save(); }
+  if(s && s.ex && s.ex.length) return s;
+  return templateFor(dk);
+}
+function ownSession(dk){                       // materialise before editing
+  if(!DB.gen[dk] || !DB.gen[dk].ex) DB.gen[dk] = templateFor(dk);
   return DB.gen[dk];
 }
 
 /* Swap a single exercise for another from the same pool (or any pool if given). */
 function swapExercise(dk, i){
-  const s = sessionFor(dk), cur = s.ex[i];
+  const s = ownSession(dk), cur = s.ex[i];
   const pool = POOL[cur.pool] || POOL.chest_iso;
   const names = new Set(s.ex.map(x=>x.n));
   const opts = pool.filter(x=>!names.has(x[0]));
@@ -864,9 +1054,11 @@ function viewToday(){
     <div>
       <div class="date">${DAYFULL[dow]} · ${d.toLocaleDateString(undefined,{month:'long',day:'numeric'})}</div>
       <h1>${greet()}</h1>
-      <div class="sub">${DAYPLAN[dow].name}</div>
+      <div class="sub">${TEMPLATE[dow].name}</div>
     </div>
-    <div class="pill">${u.pre? 'Starts Aug 3' : 'Unit '+u.unit+' · Wk '+u.week}</div>
+    <div class="pill">${u.pre ? 'Starts '+parseKey(LEADIN_START).toLocaleDateString(undefined,{month:'short',day:'numeric'})
+      : u.leadin ? 'Lead-in · '+u.dayOf+' of '+u.span
+      : 'Unit '+u.unit+' · Wk '+u.week}</div>
   </header>
 
   <div class="card">
@@ -885,6 +1077,17 @@ function viewToday(){
       </div>
     </div>
   </div>`;
+
+  if(u.leadin){
+    const w1 = parseKey(UNIT_START);
+    h += `<div class="card" style="border-color:rgba(96,165,250,.35)">
+      <h2>Lead-in — day ${u.dayOf} of ${u.span}</h2>
+      <div class="muted">You're starting mid-week, so these four days run the template's Thursday–Sunday rows as written.
+      Diet, supplements and training habits start <b>now</b> — no reason to wait.
+      <br><br>The bench wave's Week 1 begins <b>${w1.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</b>,
+      because Monday is the heavy bench day and the whole wave anchors to it. Unit 1 ends ${unitEnd().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}.</div>
+    </div>`;
+  }
 
   blocks.forEach(b=>{
     const bd = b.items.filter(i=>checkOn(dk,b.id+'.'+i.id)).length;
@@ -960,7 +1163,7 @@ function viewLift(){
     <div>
       <div class="date">${DAYN[dow]} · ${d.toLocaleDateString(undefined,{month:'short',day:'numeric'})}</div>
       <h1>${esc(w.name)}</h1>
-      <div class="sub">Unit ${u.unit} · Week ${u.week} · ${w.ex.length} exercises${w.salt?' · custom roll':''}</div>
+      <div class="sub">${u.leadin ? 'Lead-in day '+u.dayOf : u.pre ? 'Before the unit starts' : 'Unit '+u.unit+' · Week '+u.week} · ${w.ex.length} exercises${w.salt?' · custom roll':''}</div>
     </div>
     <div class="pill">Lift</div>
   </header>
@@ -973,17 +1176,27 @@ function viewLift(){
 
   <div class="card" style="padding:12px">
     <div class="row">
-      <button class="btn sm p" id="gen_new">🎲 Generate new session</button>
       <button class="btn sm gh" id="gen_add">+ Add exercise</button>
-      ${w.salt?'<button class="btn sm gh" id="gen_reset">Reset to default</button>':''}
+      <button class="btn sm gh" id="gen_new">🎲 Roll a random session</button>
+      ${w.src!=='template'?'<button class="btn sm p" id="gen_reset">↺ Back to the plan</button>':''}
     </div>
-    <div class="tiny" style="margin-top:9px">Low sets, high effort. Tap ⟳ to swap one exercise, ✎ to edit its set scheme, × to drop it.</div>
+    <div class="tiny" style="margin-top:9px">${w.src==='template'
+      ? 'This is the prescribed session for today. Tap ⟳ to swap an exercise, ✎ to edit sets/reps, × to drop it — your changes stick to this date only.'
+      : 'Edited session — this no longer matches the plan. “Back to the plan” restores the prescribed template.'}</div>
   </div>`;
 
   if(PICKER !== null) h += pickerHTML();
 
   h += `<div class="card">`;
   w.ex.forEach((e,i)=>{
+    if(e.cue){
+      h += `<div class="ex cue">
+        <div class="exhead"><div class="exname">${esc(e.n)}</div><div class="exact dz" data-dropex="${i}">×</div></div>
+        <div class="exset" style="margin-top:3px">${esc(e.s||'')}</div>
+        ${e.note?`<div class="note" style="margin-top:3px">${esc(e.note)}</div>`:''}
+      </div>`;
+      return;
+    }
     const sets = log[e.n] || [];
     const prev = lastSession(e.n, LIFT_DATE);
     h += `<div class="ex">
@@ -993,11 +1206,17 @@ function viewLift(){
         <div class="exact" data-editscheme="${i}">✎</div>
         <div class="exact dz" data-dropex="${i}">×</div>
       </div>
-      <div class="exset" style="margin-top:3px">${esc(e.s||'')}${e.pool&&POOL_LABEL[e.pool]?` · <span style="opacity:.7">${esc(POOL_LABEL[e.pool])}</span>`:''}</div>`;
+      <div class="exset" style="margin-top:3px">${esc(e.s||'')}${e.pool&&POOL_LABEL[e.pool]?` · <span style="opacity:.7">${esc(POOL_LABEL[e.pool])}</span>`:''}${
+        PRIORITY.has(e.pool)?' <span class="tag key" style="margin-left:0">priority</span>':''}</div>
+      ${e.note?`<div class="note" style="margin-top:3px">${esc(e.note)}</div>`:''}`;
     if(e.n === 'Bench Press (Barbell)' && u.week){
-      const bw = BENCH_WAVE[u.week], max = DB.settings.benchMax;
-      h += `<div class="target"><b>Week ${u.week}: ${bw.scheme}</b> · ${round5(max*bw.lo)}–${round5(max*bw.hi)} lb
-        <span style="opacity:.7">(${Math.round(bw.lo*100)}-${Math.round(bw.hi*100)}% of your ${max} working max → goal ${DB.settings.benchGoal})</span></div>`;
+      const bw = BENCH_WAVE[u.week], max = DB.settings.benchMax, goal = DB.settings.benchGoal;
+      h += bw.test
+        ? `<div class="target"><b>Week 4: test day</b> · work up and attempt <b>${goal} lb</b> for 1-2 reps.
+            <span style="opacity:.7">Warm-ups off your ${max} working max. Whatever you hit becomes the new max for Unit 2.</span></div>`
+        : `<div class="target"><b>Week ${u.week}: ${bw.scheme}</b> · ${round5(max*bw.lo)}–${round5(max*bw.hi)} lb
+            <span style="opacity:.7">(${Math.round(bw.lo*100)}-${Math.round(bw.hi*100)}% of your ${max} working max → goal ${goal})</span>
+            <br>One paused rep on set 1.</div>`;
     }
     if(prev) h += `<div class="last">Last (${prev.when}): ${prev.txt}</div>`;
     else if(e.w) h += `<div class="last" style="color:var(--tx3)">Suggested start: ${e.w} lb</div>`;
@@ -1048,7 +1267,9 @@ function viewFood(){
   const log = DB.meals[dk] || [];
   const S = DB.settings;
   const restDay = (dow===0);
-  const kcalGoal = restDay ? S.kcal-125 : S.kcal;
+  const kcalGoal = restDay ? S.kcalRest : S.kcal;
+  // Protein and fat hold steady; carbs absorb the rest-day deficit.
+  const carbGoal = restDay ? Math.max(0, Math.round((kcalGoal - S.protein*4 - S.fat*9)/4)) : S.carbs;
 
   const t = log.reduce((a,m)=>({k:a.k+m.k, p:a.p+m.p, c:a.c+m.c, f:a.f+m.f}), {k:0,p:0,c:0,f:0});
   const cls = (v,g,hard)=> v>=g ? (hard? 'hit' : (v>g*1.08?'over':'hit')) : '';
@@ -1059,14 +1280,14 @@ function viewFood(){
       <h1>Food</h1>
       <div class="sub">Tonight: ${esc(dinnerFor(d))}</div>
     </div>
-    <div class="pill">${restDay?'Rest day':'Training day'}</div>
+    <div class="pill">${restDay?'Rest day · cut':'Training day'}</div>
   </header>
 
   <div class="card">
     <div class="macros">
       <div class="macro ${cls(t.k,kcalGoal)}"><div class="v">${t.k}</div><div class="l">kcal</div><div class="t">/ ${kcalGoal}</div></div>
       <div class="macro ${t.p>=S.protein?'hit':''}"><div class="v">${t.p}</div><div class="l">protein</div><div class="t">/ ${S.protein}g</div></div>
-      <div class="macro ${cls(t.c,S.carbs)}"><div class="v">${t.c}</div><div class="l">carbs</div><div class="t">/ ${S.carbs}g</div></div>
+      <div class="macro ${cls(t.c,carbGoal)}"><div class="v">${t.c}</div><div class="l">carbs</div><div class="t">/ ${carbGoal}g</div></div>
       <div class="macro ${cls(t.f,S.fat)}"><div class="v">${t.f}</div><div class="l">fat</div><div class="t">/ ${S.fat}g</div></div>
     </div>
     <div class="bar" style="margin-top:12px"><i style="width:${Math.min(100,t.p/S.protein*100)}%"></i></div>
@@ -1307,7 +1528,7 @@ function viewMore(){
       return `<div class="logrow" style="padding:7px 0"><div class="n">${d.toLocaleDateString(undefined,{weekday:'short',month:'numeric',day:'numeric'})}</div>
         <div style="font-variant-numeric:tabular-nums;font-weight:600">${DB.weight[k]} lb</div></div>`;
     }).join('') : ''}
-    <div class="tiny" style="margin-top:10px">Flat to −1 lb/week = on track. Gaining &gt;0.5/wk → drop 150 cal. Losing &gt;1.5/wk → add 150-200.</div>
+    <div class="tiny" style="margin-top:10px">This unit is a real deficit — target <b>0.75-1 lb/week down</b>. Flat or gaining after 2 weeks → drop 150 cal. Losing &gt;1.5/wk → add 150-200, that pace starts costing you lifts. Judge the weekly average, never a single day.</div>
   </div>
 
   <div class="card"><h2>Quick links</h2>
@@ -1326,7 +1547,8 @@ function viewMore(){
 
   <div class="card"><h2>Nutrition targets</h2>
     <div class="grid2">
-      <label class="tiny">Calories<input id="s_kcal" value="${S.kcal}" inputmode="numeric" style="width:100%;margin-top:4px"></label>
+      <label class="tiny">Calories — training day<input id="s_kcal" value="${S.kcal}" inputmode="numeric" style="width:100%;margin-top:4px"></label>
+      <label class="tiny">Calories — rest day<input id="s_kcalr" value="${S.kcalRest}" inputmode="numeric" style="width:100%;margin-top:4px"></label>
       <label class="tiny">Protein (g)<input id="s_pro" value="${S.protein}" inputmode="numeric" style="width:100%;margin-top:4px"></label>
       <label class="tiny">Carbs (g)<input id="s_carb" value="${S.carbs}" inputmode="numeric" style="width:100%;margin-top:4px"></label>
       <label class="tiny">Fat (g)<input id="s_fat" value="${S.fat}" inputmode="numeric" style="width:100%;margin-top:4px"></label>
@@ -1347,11 +1569,17 @@ function viewMore(){
     <input type="file" id="imf" accept="application/json" class="hide">
   </div>
 
-  <div class="card"><h2>The plan, in brief</h2>
+  <div class="card"><h2>Unit 1 — the revision, in brief</h2>
     <div class="muted">
-      <b>Nutrition:</b> ~3,000 cal, 210g protein, ~88g fat, ~340g carbs. No cheese, no oats, no tuna. Roll meals in the Food tab — it avoids repeating what you ate the last two days.<br><br>
-      <b>Training style:</b> 6 exercises, 2 working sets each, last set taken to true failure. The Lift tab generates the session from your own logged exercise history — swap, edit or drop anything before you start. Bench is the one exception: it follows the 4-week wave for strength.<br><br>
-      <b>Bench → ${DB.settings.benchGoal}:</b> 4-week wave off your <i>current</i> working max (${DB.settings.benchMax}), not the old ${DB.settings.benchPR} PR. +5-10 lb per cycle once you hit all reps.<br><br>
+      <b>Goal:</b> visible six-pack + definition, with catch-up volume on the groups that are behind.<br><br>
+      <b>Calendar:</b> lead-in ${parseKey(LEADIN_START).toLocaleDateString(undefined,{month:'short',day:'numeric'})}–${(()=>{const e=parseKey(UNIT_START);e.setDate(e.getDate()-1);return e.toLocaleDateString(undefined,{month:'short',day:'numeric'});})()} (Thu–Sun rows as written, diet starts immediately). Bench wave Week 1 begins ${parseKey(UNIT_START).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})} — the wave anchors to Monday because Monday is the heavy bench day. Week 4 test lands ${(()=>{const t=parseKey(UNIT_START);t.setDate(t.getDate()+21);return t.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});})()}, unit ends ${unitEnd().toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})} — then retest bench, reweigh, retake the progress video at the same angle.<br><br>
+      <b>Nutrition — now a real deficit:</b> ${DB.settings.kcal} cal training days, ${DB.settings.kcalRest} rest days. Protein up to ${DB.settings.protein}g (that's what protects muscle in a cut), fat down to ~${DB.settings.fat}g, carbs fill the rest and lean toward training days. No cheese, oats, tuna, or deli meat other than turkey.<br><br>
+      <b>Priority groups:</b> legs (quads and hams/glutes), calves, back width, biceps, lower chest. These are tagged <span class="tag key">priority</span> in the Lift tab.<br><br>
+      <b>Training:</b> six fixed templates, one per training day, matching the Strong templates. The Lift tab loads the prescribed session automatically — swap, edit or drop anything and it sticks to that date only, or hit "Back to the plan" to restore it. Warm-ups and mobility blocks show as grey cue rows; everything else logs sets.<br><br>
+      <b>Thursday and Sunday are no-gym days</b> — bodyweight calves, abs and mobility only. Saturday's heavy hinge alternates: trap bar deadlift in weeks 1 and 3, single-leg RDL in weeks 2 and 4.<br><br>
+      <b>What changed this revision:</b> vertical pulling doubled (2 slots every Tuesday); a third biceps exercise; a second quad compound; RDL or hip thrust guaranteed every Saturday plus a leg curl; calves heavier at 4 sets of 8-12 with a paused stretch instead of light high-rep work; Friday's press moved off incline to flat/decline with a deep-stretch dip finisher for the lower pec. Chest, front delts and triceps are already ahead — they hold, they don't grow.<br><br>
+      <b>Bench → ${DB.settings.benchGoal}:</b> 4-week wave off your <i>current</i> working max (${DB.settings.benchMax}), not the old ${DB.settings.benchPR} PR. Monday's heavy slot is flat barbell only — incline is excluded from that pool on purpose. Week 4 is a ${DB.settings.benchGoal} attempt.<br><br>
+      <b>Abs:</b> volume is already adequate. The limiter is body fat, which is what the deficit is for — not more crunches.<br><br>
       <b>Running:</b> weeks 1-2 → 15-20 min walk/jog. Weeks 3-4 → 20-25 min continuous, conversational.<br><br>
       <b>Daily mobility (5 min):</b> hip flexor 45s/side · doorway pec 45s/side · cat-cow + t-spine rotation ×10 · ankle knee-to-wall 45s/side.<br><br>
       <b>Neck/back knots:</b> band pull-aparts + face pulls on off days, foam roll 2-3x/week. If it doesn't resolve in a few weeks, see a PT.<br><br>
@@ -1517,10 +1745,10 @@ document.addEventListener('click', e=>{
   // lift: generator controls
   if(el = hit('data-swap')){ swapExercise(LIFT_DATE, Number(el.dataset.swap)); buzz(); render(); return; }
   if(el = hit('data-dropex')){
-    const s = sessionFor(LIFT_DATE); s.ex.splice(Number(el.dataset.dropex),1); save(); buzz(); render(); return;
+    const s = ownSession(LIFT_DATE); s.ex.splice(Number(el.dataset.dropex),1); save(); buzz(); render(); return;
   }
   if(el = hit('data-editscheme')){
-    const s = sessionFor(LIFT_DATE), i = Number(el.dataset.editscheme);
+    const s = ownSession(LIFT_DATE), i = Number(el.dataset.editscheme);
     const v = prompt('Set scheme for '+s.ex[i].n, s.ex[i].s || '');
     if(v===null) return;
     s.ex[i].s = v.trim(); save(); render(); return;
@@ -1528,7 +1756,7 @@ document.addEventListener('click', e=>{
   if(el = hit('data-pickpool')){ PICKER = el.dataset.pickpool; render(); return; }
   if(el = hit('data-pickex')){
     const [p,i] = el.dataset.pickex.split('|');
-    const x = POOL[p][Number(i)], s = sessionFor(LIFT_DATE);
+    const x = POOL[p][Number(i)], s = ownSession(LIFT_DATE);
     if(s.ex.some(e=>e.n===x[0])) return toast('Already in this session');
     s.ex.push({n:x[0], w:x[1], s:SCHEME[p], pool:p, time:p==='mobility'});
     save(); buzz(); PICKER = null; render(); toast('Added'); return;
@@ -1610,9 +1838,9 @@ document.addEventListener('click', e=>{
   }
 
   switch(t.id){
-    case 'gen_new': regenerate(LIFT_DATE); PICKER=null; buzz(); render(); toast('New session rolled'); break;
+    case 'gen_new': regenerate(LIFT_DATE); PICKER=null; buzz(); render(); toast('Random session rolled'); break;
     case 'gen_add': PICKER = PICKER===null ? 'chest_press' : null; render(); break;
-    case 'gen_reset': DB.gen[LIFT_DATE] = genSession(LIFT_DATE,0); save(); render(); toast('Back to the default session'); break;
+    case 'gen_reset': delete DB.gen[LIFT_DATE]; save(); render(); toast('Back to the prescribed session'); break;
     case 'pick_close': PICKER = null; render(); break;
     case 'qty_type': {
       const v = prompt('How many servings?', ING_QTY);
@@ -1665,6 +1893,7 @@ document.addEventListener('click', e=>{
     case 's_save': {
       const S = DB.settings;
       S.kcal = +$('#s_kcal').value||S.kcal;
+      S.kcalRest = +$('#s_kcalr').value||S.kcalRest;
       S.protein = +$('#s_pro').value||S.protein;
       S.carbs = +$('#s_carb').value||S.carbs;
       S.fat = +$('#s_fat').value||S.fat;
